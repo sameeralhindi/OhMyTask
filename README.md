@@ -4,6 +4,17 @@
 
 *Every task, everyone, one place.*
 
+<p align="center">
+<a href="https://github.com/sameeralhindi/ohmytask/releases/latest"><img src="https://img.shields.io/github/v/release/sameeralhindi/ohmytask?label=download&color=2f5597" alt="Latest release"></a>
+<a href="https://github.com/sameeralhindi/ohmytask/releases"><img src="https://img.shields.io/github/downloads/sameeralhindi/ohmytask/total?color=217346" alt="Downloads"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/sameeralhindi/ohmytask?color=1f4e78" alt="License: GPL-3.0"></a>
+<img src="https://img.shields.io/badge/platform-Windows%20%7C%20any%20browser-1f4e78" alt="Windows, any browser">
+<img src="https://img.shields.io/badge/install-none-217346" alt="No install">
+<a href="https://github.com/sameeralhindi/ohmytask/stargazers"><img src="https://img.shields.io/github/stars/sameeralhindi/ohmytask?style=social" alt="Stars"></a>
+</p>
+
+**Free, self-hosted task tracker for teams and their manager.** Replace the shared Excel tracker with one small app: assign tasks, see everyone's workload, get email notifications, and print clean PDF and Excel reports. No cloud, no subscription, no install.
+
 OhMyTask is a small task tracker for a team and its manager, built first for technical departments (installations, site surveys, support calls, meetings, projects) but usable by any team. It runs as one Windows exe, or as a plain Python script anywhere, and everyone on the network uses it from their browser. It looks and works like the Excel task tracker it replaces, without the copy-paste.
 
 - **Two views:**
@@ -81,3 +92,5 @@ The code is Python standard library (including smtplib for email) plus openpyxl 
 Free software under the [GNU GPL v3 or later](LICENSE). No warranty.
 
 Created by Sameer Alhindi.
+
+If OhMyTask is useful to your team, a ⭐ on GitHub helps others find it.
