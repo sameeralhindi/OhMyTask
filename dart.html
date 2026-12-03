@@ -104,12 +104,30 @@ table.xl{border-collapse:collapse;width:100%;font-size:13px}
 .xl tbody tr:nth-child(even) td{background:var(--band)}.xl tbody tr[data-id]{cursor:pointer}.xl tbody tr[data-id]:hover td{background:var(--acc2)}
 .st{display:inline-block;padding:1px 8px;border-radius:2px;font-size:12px;font-weight:600;white-space:nowrap}
 .st-pending{background:#fce4d6;color:#9c4a13}.st-in_progress{background:#ddebf7;color:#1f4e78}.st-done{background:#e2efda;color:#375623}
-.rephead{display:flex;gap:14px;align-items:center;border-bottom:3px solid #1f4e78;padding-bottom:12px;margin-bottom:18px}.rephead img{width:56px;height:56px;border-radius:4px}
-.rephead h1{margin:0;font-size:22px;color:#1f4e78}:root[data-theme=dark] .rephead h1{color:#9cc0ee}
-@media print{@page{size:A4 landscape;margin:11mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
- header,.noprint{display:none!important}body{background:#fff;color:#000;font-size:12px}main{padding:0;max-width:none}
- .card{box-shadow:none;border:1px solid #c9d3e0;break-inside:avoid}.grid2{grid-template-columns:1fr 1fr!important}.kpis{grid-template-columns:repeat(4,1fr)!important}
- .xlwrap{max-height:none;overflow:visible;border:0}.xl thead{display:table-header-group}.xl tr{break-inside:avoid}.xl th{position:static}}
+.rephead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;border-bottom:3px solid #1f4e78;padding-bottom:14px;margin-bottom:14px}
+.rep .pbar{grid-template-columns:120px 1fr 200px}.rep .pbar span{white-space:nowrap}.xl.numcols th:not(:first-child),.xl.numcols td:not(:first-child){text-align:right}
+.repkind{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#2f5597}
+.rephead h1{margin:2px 0 2px;font-size:26px;color:#1f4e78;line-height:1.15}:root[data-theme=dark] .rephead h1{color:#9cc0ee}:root[data-theme=dark] .repkind{color:#8fb3ec}
+.repmeta{border-collapse:collapse;font-size:12.5px;width:auto;white-space:nowrap}.repmeta th{color:var(--mute);font-weight:600;text-align:right;padding:2px 10px 2px 0;border:0}.repmeta td{padding:2px 0;border:0;font-weight:600}
+.replead{font-size:14px;margin:0 0 16px;line-height:1.55}
+.repsec{font-size:13px;font-weight:700;color:#1f4e78;text-transform:uppercase;letter-spacing:.05em;margin:22px 0 10px;padding-bottom:5px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+:root[data-theme=dark] .repsec{color:#9cc0ee}.repsec .n{font-weight:500;color:var(--mute);letter-spacing:0;text-transform:none}
+.rk{grid-template-columns:repeat(6,minmax(0,1fr))}.rk .kpi{padding:12px;gap:10px}.rk .ki{width:34px;height:34px}.rk .ki .ic{width:17px;height:17px}.rk .kpi b{font-size:22px}
+@media(max-width:1100px){.rk{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.signoff{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px;break-inside:avoid}.signoff div{font-size:12px;color:var(--mute)}
+.signoff b{display:block;color:var(--fg);font-size:14px;margin:6px 0 2px}.signoff .line{display:block;border-bottom:1px solid var(--fg);height:30px;margin-bottom:4px}
+.repnote{font-size:11px;color:var(--mute);margin-top:18px}
+@media print{@page{size:A4 portrait;margin:12mm 11mm 15mm;@bottom-left{content:"Task report";font:9px "Segoe UI",sans-serif;color:#6b7786}
+  @bottom-right{content:"Page " counter(page) " of " counter(pages);font:9px "Segoe UI",sans-serif;color:#6b7786}}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ header,footer,.noprint{display:none!important}html,body{background:#fff;color:#111;font-size:11px}main{padding:0;max-width:none}
+ .card{box-shadow:none;border:1px solid #c9d3e0;break-inside:avoid;padding:12px 14px;margin-bottom:12px}.grid2{grid-template-columns:1.5fr 1fr!important;gap:12px;margin-bottom:12px}
+ .rk{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}.rk .kpi{padding:8px 10px}.rk .kpi b{font-size:18px}.kpi div span{font-size:10.5px}
+ .rephead h1{font-size:22px}.replead{font-size:12px}.repsec{margin:16px 0 8px;break-after:avoid}
+ .pbar{grid-template-columns:120px 1fr 130px;margin:5px 0}.pbar .t{height:11px}
+ .xlwrap{max-height:none;overflow:visible;border:0}.xl{font-size:9.5px}.xl th,.xl td{padding:4px 6px}.xl thead{display:table-header-group}.xl tr{break-inside:avoid}.xl th{position:static}
+ .rep .pbar{grid-template-columns:100px 1fr 165px}.rep .pbar span{font-size:9px}
+ .xl a{color:inherit;text-decoration:none}.xl th.sort{cursor:default}svg{max-width:100%}}
 @media(max-width:600px){main{padding:12px}.pbar{grid-template-columns:90px 1fr 70px}.f2{grid-template-columns:1fr}}
 </style></head><body>
 <header class="noprint" id="hdr" hidden>
@@ -503,39 +521,64 @@ async function cal(){const y=CAL.getFullYear(), m=CAL.getMonth(), first=new Date
    :`<p class="mute small">Click a day to see its deadlines and completed work.${MGR?' Right-click a day to plan work for it.':''}</p>`}</div>`;
  if(SCROLLDAY){SCROLLDAY=false;$('#daypanel').scrollIntoView({behavior:'smooth',block:'start'})}}
 
-// ---------- report (Save as PDF prints this page; the Excel report comes from the server with real Excel charts) ----------
-async function report(){const q={from:R.from,to:R.to,user:PERSON};
- const [S,list]=await Promise.all([api('dart/stats?'+qs(q)),api('dart/items?'+qs(q))]);
- const done=byDone(list.filter(i=>i.status==='done')), open=list.filter(isOpen), today=TODAY(), c=stCount(list), whole=MGR&&!PERSON;
- const kinds=[...new Set(list.map(i=>i.kind))].map(k=>({k,open:open.filter(i=>i.kind===k).length,done:done.filter(i=>i.kind===k).length})).sort((a,b)=>(b.open+b.done)-(a.open+a.done));
- const kmax=Math.max(1,...kinds.map(x=>x.open+x.done));
- const typeBars=kinds.map(x=>`<div class="pbar"><b title="${esc(x.k)}"><span class="dot" style="background:${col(x.k)}"></span>${esc(x.k)}</b><div class="t"><i style="width:${100*x.open/kmax}%;background:${STC.pending}"></i><i style="width:${100*x.done/kmax}%;background:${STC.done}"></i></div><span class="small num">${x.open} open · ${x.done} complete</span></div>`).join('')||'<div class="empty">No tasks in this period.</div>';
- const pr={high:0,medium:1,low:2};
- const sheet=(a,showDone)=>a.length?`<div class="xlwrap"><table class="xl sortable"><thead><tr>${['Task ID','Customer','Task type','Assigned employee','Priority','Started',showDone?'Completed':'Due date','Remarks'].map(h=>`<th class="sort">${h}</th>`).join('')}</tr></thead><tbody>
-  ${a.map(i=>`<tr data-id="${i.id}" data-st="${i.status}" onclick="editItem(${i.id})"><td class="tid" data-v="${i.id}">${tid(i)}</td><td>${esc(i.customer)}</td><td>${esc(i.kind)}</td><td>${esc(i.assignee)}</td><td class="pri-${i.priority}" data-v="${pr[i.priority]}">${L(i.priority)}</td><td class="small dt" data-v="${i.started||''}">${when(i.started)}</td><td class="dt ${!showDone&&isLate(i)?'late':''}" data-v="${showDone?i.done||'':i.due}">${showDone?when(i.done):nice(i.due)}</td><td>${esc(i.title)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">None</div>';
- const who=PERSON||(MGR?'Whole team':ME.user), ps=['today','yesterday','week','d7','month','d30'];
- const buttons=`<button class="pri" onclick="window.print()">${ic('print')} Save as PDF</button><button onclick="download('/api/dart/report.xlsx?'+qs({from:R.from,to:R.to,user:PERSON}))">${ic('download')} Excel report</button>`;
- $('#view').innerHTML=(MGR?`<div class="card noprint"><h2>${ic('report')} Make a report</h2><div class="picker">
-   <span>Report for</span>${personChips('report',ic('building')+' Whole team')}
-   <span>Period</span><div class="row chips">${ps.map(p=>`<button class="${R.p===p?'on':''}" onclick="R=preset('${p}');report()">${preset(p).label}</button>`).join('')}
-    <input type="date" id="rf" value="${R.from}" aria-label="From"><span class="mute">→</span><input type="date" id="rt" value="${R.to}" aria-label="To"><button onclick="R={p:'',from:$('#rf').value,to:$('#rt').value};report()">Show</button></div></div>
-   <div class="row" style="margin-top:14px"><span class="mute small">The report below updates as you choose. The Excel report has a summary sheet with charts and the full task list.</span><span class="sp"></span>${buttons}</div></div>`
-  :`${rangeBar('report')}<div class="row noprint" style="margin-bottom:14px"><span class="sp"></span>${buttons}</div>`)+`
- <div class="rephead"><img src="/logo.svg" alt=""><div><h1>${esc(META.org)} · Task report</h1><div class="mute">${esc(rangeText())} · ${esc(who)} · made ${new Date().toLocaleString()} by ${esc(ME.user)}</div></div></div>
- ${stTiles(c,S.overdue)}
- <div class="grid2"><div class="card"><h3>${ic(whole?'team':'chart')} ${whole?'Tasks per employee':'Tasks by type'}</h3>${whole?empBars(empStats(list)):typeBars+`<div class="legend"><span><i style="background:${STC.pending}"></i>Open</span><span><i style="background:${STC.done}"></i>Complete</span></div>`}</div>
-  <div class="card"><h3>${ic('chart')} Task status</h3><div style="text-align:center">${donut(c,'tasks')}</div>${legend(c)}</div></div>
- ${whole?`<div class="card"><h3>${ic('list')} Tasks by type</h3>${typeBars}<div class="legend"><span><i style="background:${STC.pending}"></i>Open</span><span><i style="background:${STC.done}"></i>Complete</span></div></div>
-  <div class="card"><h3>${ic('team')} By employee</h3><div class="xlwrap"><table class="xl sortable"><thead><tr>${['Employee','Pending','In-Progress','Complete','Overdue','Total'].map(h=>`<th class="sort">${h}</th>`).join('')}</tr></thead><tbody>
-   ${empStats(list).map(p=>`<tr><td><a href="#" data-p="${esc(p.n)}" onclick="PERSON=this.dataset.p;report();scrollTo(0,0);return false" title="Report for ${esc(p.n)}">${esc(p.n)}</a></td><td class="num">${p.pend}</td><td class="num">${p.prog}</td><td class="num">${p.done}</td><td class="num ${p.late?'late':''}">${p.late}</td><td class="num"><b>${p.a.length}</b></td></tr>`).join('')}</tbody></table></div></div>`:''}
- <div class="card"><h3>${ic('check')} Complete (${done.length})</h3>${sheet(done,1)}</div>
- <div class="card"><h3>${ic('clock')} Still open (${open.length})</h3>${sheet(open,0)}</div>`;
- sortable()}
+// ---------- report: a document a manager can print or send (Save as PDF prints this page; Excel comes from the server) ----------
+const dur=v=>v==null?'–':v<3600?Math.max(1,Math.round(v/60))+' min':v<172800?(v/3600).toFixed(1).replace(/\.0$/,'')+' h':(v/86400).toFixed(1).replace(/\.0$/,'')+' days';
+const pct=v=>v==null?'–':v+'%';
+// completion rate, on time (completed on or before the due date), average time from Start to Complete
+function metrics(a){const done=a.filter(i=>i.status==='done'), open=a.filter(isOpen), due=done.filter(i=>i.due), timed=done.filter(i=>i.started&&i.done>=i.started);
+ return {total:a.length,done:done.length,open:open.length,pend:a.filter(i=>i.status==='pending').length,prog:a.filter(i=>i.status==='in_progress').length,late:open.filter(isLate).length,
+  rate:a.length?Math.round(100*done.length/a.length):null,ontime:due.length?Math.round(100*due.filter(i=>iso(new Date(i.done*1000))<=i.due).length/due.length):null,
+  avg:timed.length?timed.reduce((t,i)=>t+i.done-i.started,0)/timed.length:null}}
+// one table builder for every task list in the report; the employee column is left out of a one-person report
+function repTable(a,cols){const C={id:['Task ID',i=>`<span class="tid">${tid(i)}</span>`,i=>i.id],date:['Date',i=>`<span class="dt">${dmy(new Date(i.created*1000))}</span>`,i=>i.created],
+  customer:['Customer',i=>esc(i.customer)],kind:['Task type',i=>esc(i.kind)],who:['Employee',i=>esc(i.assignee)],pri:['Priority',i=>`<span class="pri-${i.priority}">${L(i.priority)}</span>`,i=>({high:0,medium:1,low:2})[i.priority]],
+  due:['Due date',i=>i.due?`<span class="dt ${isLate(i)?'late':''}">${nice(i.due)}</span>`:'',i=>i.due],status:['Status',i=>`<span class="st st-${i.status}">${L(i.status)}</span>`],
+  started:['Started',i=>`<span class="dt">${when(i.started)}</span>`,i=>i.started||''],done:['Completed',i=>`<span class="dt">${when(i.done)}</span>`,i=>i.done||''],title:['Remarks',i=>esc(i.title)]};
+ return a.length?`<div class="xlwrap"><table class="xl sortable"><thead><tr>${cols.map(k=>`<th class="sort">${C[k][0]}</th>`).join('')}</tr></thead><tbody>
+  ${a.map(i=>`<tr data-id="${i.id}" data-st="${i.status}" onclick="editItem(${i.id})">${cols.map(k=>`<td${C[k][2]?` data-v="${C[k][2](i)}"`:''}>${C[k][1](i)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+  :'<div class="empty">None</div>'}
 // any table.sortable: click a heading to sort by that column (cells may carry data-v for the true value), blanks always last
 function sortable(){document.querySelectorAll('table.sortable').forEach(t=>t.querySelectorAll('th').forEach((th,n)=>th.onclick=()=>{
  const d=th.dataset.d==='1'?-1:1, body=t.tBodies[0], val=tr=>{const c=tr.children[n];return c?(c.dataset.v??c.textContent.trim()):''};
  t.querySelectorAll('th').forEach(h=>{h.dataset.d='';h.textContent=h.textContent.replace(/ [▲▼]$/,'')});th.dataset.d=d;th.textContent+=d>0?' ▲':' ▼';
  [...body.rows].sort((a,b)=>{const x=val(a),y=val(b);if(!x!==!y)return x?-1:1;const nx=+x,ny=+y;return (!isNaN(nx)&&!isNaN(ny)?nx-ny:x.localeCompare(y))*d}).forEach(row=>body.appendChild(row))}))}
+async function report(){const q={from:R.from,to:R.to,user:PERSON};
+ const list=await api('dart/items?'+qs(q)), whole=MGR&&!PERSON, who=PERSON||(MGR?'':ME.user), m=metrics(list), c=stCount(list);
+ const done=byDone(list.filter(i=>i.status==='done')), open=list.filter(isOpen), late=open.filter(isLate), rest=open.filter(i=>!isLate(i));
+ const kinds=[...new Set(list.map(i=>i.kind))].map(k=>({k,m:metrics(list.filter(i=>i.kind===k))})).sort((a,b)=>b.m.total-a.m.total);
+ const P=empStats(list).map(p=>({...p,m:metrics(p.a)}));
+ const cols=whole?['id','customer','kind','who','pri','due','status','title']:['id','customer','kind','pri','due','status','title'];
+ const doneCols=whole?['id','customer','kind','who','started','done','title']:['id','customer','kind','pri','started','done','title'];
+ const ps=['today','yesterday','week','d7','month','d30'];
+ const buttons=`<button class="pri" onclick="window.print()">${ic('print')} Save as PDF</button><button onclick="download('/api/dart/report.xlsx?'+qs({from:R.from,to:R.to,user:PERSON}))">${ic('download')} Excel report</button>`;
+ const lead=`${whole?esc(META.org):esc(who)} had <b>${m.total}</b> task${m.total===1?'':'s'} in this report: <b>${m.done}</b> complete (${pct(m.rate)}) and <b>${m.open}</b> still open${m.late?`, of which <b class="late">${m.late} overdue</b>`:''}.`
+  +(m.ontime!=null?` ${m.ontime}% of completed tasks with a due date were finished on time.`:'')+(m.avg!=null?` On average a task took ${dur(m.avg)} from start to complete.`:'');
+ const typeTable=`<div class="xlwrap"><table class="xl sortable numcols"><thead><tr>${['Task type','Tasks','Complete','Open','Overdue','Completion'].map(h=>`<th class="sort">${h}</th>`).join('')}</tr></thead><tbody>
+  ${kinds.map(x=>`<tr><td><span class="dot" style="background:${col(x.k)}"></span>${esc(x.k)}</td><td class="num">${x.m.total}</td><td class="num">${x.m.done}</td><td class="num">${x.m.open}</td><td class="num ${x.m.late?'late':''}">${x.m.late}</td><td class="num" data-v="${x.m.rate??''}">${pct(x.m.rate)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No tasks</td></tr>'}</tbody></table></div>`;
+ $('#view').innerHTML=(MGR?`<div class="card noprint"><h2>${ic('report')} Make a report</h2><div class="picker">
+   <span>Report for</span>${personChips('report',ic('building')+' Whole department')}
+   <span>Period</span><div class="row chips">${ps.map(p=>`<button class="${R.p===p?'on':''}" onclick="R=preset('${p}');report()">${preset(p).label}</button>`).join('')}
+    <input type="date" id="rf" value="${R.from}" aria-label="From"><span class="mute">→</span><input type="date" id="rt" value="${R.to}" aria-label="To"><button onclick="R={p:'',from:$('#rf').value,to:$('#rt').value};report()">Show</button></div></div>
+   <div class="row" style="margin-top:14px"><span class="mute small">The report below is what you'll print or save. The Excel report has a summary sheet with charts and the full task list.</span><span class="sp"></span>${buttons}</div></div>`
+  :`${rangeBar('report')}<div class="row noprint" style="margin-bottom:14px"><span class="sp"></span>${buttons}</div>`)+`
+ <div class="card rep">
+  <div class="rephead"><div><div class="repkind">${whole?'Department task report':'Employee task report'}</div><h1>${whole?esc(META.org):esc(who)}</h1><div class="mute">${whole?`All employees · ${P.length} ${P.length===1?'person':'people'}`:esc(META.org)}</div></div>
+   <table class="repmeta"><tr><th>Period</th><td>${esc(rangeText())}</td></tr><tr><th>Prepared</th><td>${dmy(new Date())} by ${esc(ME.user)}</td></tr><tr><th>Tasks</th><td>${m.total}</td></tr></table></div>
+  <p class="replead">${lead}</p>
+  <div class="kpis rk">${kpi(m.done,'Complete',STC.done,'',ic('check'))}${kpi(pct(m.rate),'Completion rate','#2f5597','',ic('chart'))}${kpi(pct(m.ontime),'On time','#0d9488','',ic('clock'))}
+   ${kpi(dur(m.avg),'Average time to complete','#7c3aed','',ic('timer'))}${kpi(m.open,'Still open',STC.pending,'',ic('progress'))}${kpi(m.late,'Overdue','#c00000','',ic('alert'))}</div>
+  <div class="grid2"><div class="card"><h3>${ic(whole?'team':'list')} ${whole?'Tasks per employee':'By task type'}</h3>${whole?empBars(P):typeTable}</div>
+   <div class="card"><h3>${ic('chart')} Task status</h3><div style="text-align:center">${donut(c,'tasks')}</div>${legend(c)}</div></div>
+  ${whole?`<div class="repsec">${ic('team')} Performance by employee</div><div class="xlwrap"><table class="xl sortable numcols"><thead><tr>${['Employee','Tasks','Complete','Pending','In-Progress','Overdue','Completion','On time','Avg. time'].map(h=>`<th class="sort">${h}</th>`).join('')}</tr></thead><tbody>
+   ${P.map(p=>`<tr><td><a href="#" data-p="${esc(p.n)}" onclick="PERSON=this.dataset.p;report();scrollTo(0,0);return false" title="Report for ${esc(p.n)}">${esc(p.n)}</a></td><td class="num">${p.m.total}</td><td class="num">${p.m.done}</td><td class="num">${p.m.pend}</td><td class="num">${p.m.prog}</td><td class="num ${p.m.late?'late':''}">${p.m.late}</td><td class="num" data-v="${p.m.rate??''}">${pct(p.m.rate)}</td><td class="num" data-v="${p.m.ontime??''}">${pct(p.m.ontime)}</td><td class="num" data-v="${p.m.avg??''}">${dur(p.m.avg)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">No tasks</td></tr>'}</tbody></table></div>`:''}
+  ${whole?`<div class="repsec">${ic('list')} By task type</div>${typeTable}`:''}
+  ${late.length?`<div class="repsec late">${ic('alert')} Overdue: needs action <span class="n">${late.length}</span></div>${repTable(late,cols)}`:''}
+  <div class="repsec">${ic('clock')} Open tasks <span class="n">${rest.length}</span></div>${repTable(rest,cols)}
+  <div class="repsec">${ic('check')} Completed in this period <span class="n">${done.length}</span></div>${repTable(done,doneCols)}
+  <div class="signoff"><div>Prepared by<b>${esc(ME.user)}</b>${dmy(new Date())}</div><div>Reviewed by<span class="line"></span>Name, signature and date</div></div>
+  <p class="repnote">This report lists every task still open and the tasks completed between ${esc(nice(R.from))} and ${esc(nice(R.to))}. On time = completed on or before its due date. Average time = from Start to Complete.</p>
+ </div>`;
+ sortable()}
 
 // ---------- team (managers) ----------
 async function team(){const us=await api('users');

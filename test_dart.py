@@ -218,7 +218,7 @@ with urllib.request.urlopen(req) as r:
     assert r.headers["Content-Type"].startswith("application/vnd.openxmlformats")
 import openpyxl
 wb = openpyxl.load_workbook(io.BytesIO(data))
-assert wb.sheetnames == ["Summary", "Tasks"] and wb["Tasks"]["A1"].value == "Task ID" and wb["Summary"]["A1"].value.startswith("IT Support")
+assert wb.sheetnames == ["Summary", "Tasks"] and wb["Tasks"]["A1"].value == "Task ID" and (wb["Summary"]["A1"].value, wb["Summary"]["A2"].value) == ("DEPARTMENT TASK REPORT", "IT Support")
 assert wb["Tasks"].max_row > 3 and len(wb["Summary"]._charts) == 3
 
 # ---- regression checks for the pre-handover review ----

@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse, unquote
 import mailer, tasks
 
 APP = "OhMyTask"
-VERSION = "2026.12.03.02"     # bump on every release (date + number); a newer exe replaces an older running copy
+VERSION = "2026.12.03.03"     # bump on every release (date + number); a newer exe replaces an older running copy
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))   # database lives here
 ASSETS = getattr(sys, "_MEIPASS", HERE)                                                             # bundled page + logo
@@ -191,9 +191,11 @@ class H(BaseHTTPRequestHandler):
                     rows = tasks.items(c, q, user, mgr)
                 except ValueError as e:
                     return self.send({"error": str(e)}, 400)
-                who = q.get("user") or ("whole team" if mgr else user)
-                period = q.get("from", "") if q.get("from") == q.get("to") else f"{q.get('from', '')} to {q.get('to', '')}"
-                data = xlreport.build(rows, tasks.org(c), period, who, user, tasks.date.today().isoformat())
+                person = q.get("user") or (None if mgr else user)
+                who = person or "department"
+                dmy = lambda d: tasks.day(d, tasks.date.today()).strftime("%d %b %Y")
+                period = dmy(q.get("from")) if q.get("from") == q.get("to") else f"{dmy(q.get('from'))} – {dmy(q.get('to'))}"
+                data = xlreport.build(rows, tasks.org(c), period, person, user, tasks.date.today().isoformat())
                 return self.send(data, ctype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                  extra=[("Content-Disposition", f'attachment; filename="OhMyTask report {q.get("from", "")} {re.sub(r"[^A-Za-z0-9 ._-]", "", who)[:60]}.xlsx"')])
             if u.path.startswith("/api/dart/"):
