@@ -50,7 +50,7 @@ svg text{fill:var(--mute);font-size:11px}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line2);vertical-align:top}th{font-size:12px;color:var(--mute);font-weight:600}
 .empty{color:var(--mute);text-align:center;padding:22px 8px;font-size:13px}
 dialog{background:var(--pane);color:var(--fg);border:1px solid var(--line);border-radius:4px;width:min(560px,94vw);padding:18px 20px}dialog::backdrop{background:#0008}
-dialog label{display:block;font-size:12px;color:var(--mute);margin:9px 0 3px;font-weight:600}dialog input,dialog select,dialog textarea{width:100%}
+dialog label{display:block;font-size:12px;color:var(--mute);margin:9px 0 3px;font-weight:600}dialog label.ckl{display:flex;gap:9px;align-items:center;font-size:14px;color:var(--fg);font-weight:500;margin-top:14px;cursor:pointer}dialog .ckl input{width:auto;margin:0;accent-color:var(--acc);width:16px;height:16px}dialog input,dialog select,dialog textarea{width:100%}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .center{max-width:380px;margin:9vh auto}.center input{width:100%;margin-bottom:10px}
 #toast{position:fixed;bottom:18px;right:18px;color:#fff;padding:10px 16px;border-radius:4px;display:none;z-index:30;max-width:420px}
@@ -240,9 +240,9 @@ function ask(title,fields,extra='',lists={}){return new Promise(res=>{const f=$(
  const inp=x=>x.options?`<select id="d-${x.k}">${x.options.map(o=>`<option value="${esc(o[0])}" ${o[0]==x.value?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`
   :x.type==='area'?`<textarea id="d-${x.k}" rows="3" placeholder="${esc(x.ph||'')}">${esc(x.value)}</textarea>`
   :`<input id="d-${x.k}" type="${x.type||'text'}" value="${esc(x.value)}" placeholder="${esc(x.ph||'')}" ${x.min!=null?`min="${x.min}"`:''} ${lists[x.k]?'autocomplete="off"':''}>`;
- f.innerHTML=`<h2>${esc(title)}</h2><div class="f2">`+fields.map(x=>`<div style="${x.wide?'grid-column:1/-1':''}"><label for="d-${x.k}">${esc(x.label)}</label>${inp(x)}</div>`).join('')+
+ f.innerHTML=`<h2>${esc(title)}</h2><div class="f2">`+fields.map(x=>`<div style="${x.wide?'grid-column:1/-1':''}">${x.type==='check'?`<label class="ckl"><input type="checkbox" id="d-${x.k}" ${x.value?'checked':''}>${esc(x.label)}</label>`:`<label for="d-${x.k}">${esc(x.label)}</label>${inp(x)}`}</div>`).join('')+
   `</div><div class="row" style="margin-top:16px">${extra}<span class="sp"></span><button type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button><button class="pri" value="ok">Save</button></div>`;
- const d=$('#dlg');d.onclose=()=>res(d.returnValue==='ok'?Object.fromEntries(fields.map(x=>[x.k,$('#d-'+x.k).value])):null);d.returnValue='';d.showModal();
+ const d=$('#dlg');d.onclose=()=>res(d.returnValue==='ok'?Object.fromEntries(fields.map(x=>{const e=$('#d-'+x.k);return [x.k,e.type==='checkbox'?e.checked:e.value]})):null);d.returnValue='';d.showModal();
  for(const [k,a] of Object.entries(lists))combo($('#d-'+k),a,SUGICON[k]||'•',k==='title');
  const first=f.querySelector('#d-title');if(first)first.focus()})}
 
@@ -282,7 +282,8 @@ async function editItem(id,preset={}){
   ...(MGR?[{k:'assignee',label:'Assigned employee',value:it.assignee,options:ppl.map(p=>[p,p])}]:[]),
   {k:'priority',label:'Priority',value:it.priority,options:META.priorities.map(k=>[k,L(k)])},
   ...(MGR?[{k:'due',label:'Due date (optional)',value:it.due,type:'date'}]:[]),
-  {k:'notes',label:'Notes',value:it.notes,type:'area',wide:1,ph:'What was done, what is left…'}];
+  {k:'notes',label:'Notes',value:it.notes,type:'area',wide:1,ph:'What was done, what is left…'},
+  ...(MGR&&META.mail?[{k:'notify',label:'Send an email to the employee about this task',type:'check',value:!id,wide:1}]:[])];
  const canDel=id&&(MGR||it.created_by===ME.user);
  const times=id?[`added by ${esc(it.created_by)} ${when(it.created)}`,it.started?`started ${when(it.started)}`:'',it.done?`completed ${when(it.done)}`:'',!MGR&&it.due?`due ${nice(it.due)} (set by your manager)`:''].filter(Boolean).join(' · '):'';
  const pr=ask(id?'Edit '+tid(it):'New task',fields,(canDel?`<button type="button" class="del" onclick="delItem(${id})">Delete</button>`:'')+(times?`<span class="mute small" style="flex-basis:100%;order:-1">${times}</span>`:''),
@@ -290,7 +291,7 @@ async function editItem(id,preset={}){
  hookForm(sug.companies||{});const v=await pr;
  if(v&&v.kind==='__new'){v.kind=(($('#d-newkind')||{}).value||'').trim();v.new_type=1;if(!v.kind)return toast('Type a name for the new task type')}
  if(v)run(async()=>{const r=await api('dart/items'+(id?'/'+id:''),v);if(v.new_type)META=await api('dart/meta');
-  toast((id?'Saved':'Added')+(r.new_company?` · new customer saved: ${r.new_company}`:'')+(r.new_place?` · new place saved: ${r.new_place}`:''),1);refresh()})()}
+  toast((id?'Saved':'Added')+(r.new_company?` · new customer saved: ${r.new_company}`:'')+(r.new_place?` · new place saved: ${r.new_place}`:'')+(r.email?` · ${r.email.msg}`:''),!r.email||r.email.ok);refresh()})()}
 // "+ New type…" opens a name box; picking a saved company fills its usual location and shows its contact
 function hookForm(cos){const k=$('#d-kind');
  k.onchange=()=>{let n=$('#d-newkind');if(k.value==='__new'){if(!n){k.insertAdjacentHTML('afterend','<input id="d-newkind" placeholder="Name of the new type, e.g. Network Audit" style="margin-top:6px" aria-label="New task type name">');n=$('#d-newkind')}n.focus()}else if(n)n.remove()};
@@ -540,10 +541,13 @@ function sortable(){document.querySelectorAll('table.sortable').forEach(t=>t.que
 async function team(){const us=await api('users');
  $('#view').innerHTML=`<div class="card"><div class="row"><h2 style="margin:0">Team</h2><span class="sp"></span><button class="pri" onclick="addPerson()">${ic('plus')} Add person</button></div>
   <p class="help" style="margin-top:10px"><b>Managers</b> see everyone's work, give tasks to anyone and manage the team. <b>Employees</b> see and log their own work, and tasks given to them. Share this address with your team: <b>${esc(location.origin)}</b>. Use the exact name from imported Excel sheets so people see the tasks that were already theirs.</p>
-  <div style="overflow-x:auto"><table><tr><th>Name</th><th>Role</th><th>Since</th><th></th></tr>${us.map(u=>{const me=u.name.toLowerCase()===ME.user.toLowerCase();return `<tr><td><b>${esc(u.name)}</b>${me?' <span class="mute">(you)</span>':''}</td>
+  <div style="overflow-x:auto"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Since</th><th></th></tr>${us.map(u=>{const me=u.name.toLowerCase()===ME.user.toLowerCase();return `<tr><td><b>${esc(u.name)}</b>${me?' <span class="mute">(you)</span>':''}</td>
+   <td>${u.email?esc(u.email):'<span class="mute">none</span>'} <button class="sm" data-n="${esc(u.name)}" data-e="${esc(u.email)}" data-r="${u.role}" onclick="setEmail(this.dataset)" aria-label="Change email of ${esc(u.name)}">${ic('edit')}</button></td>
    <td><select data-n="${esc(u.name)}" onchange="setRole(this)" ${me?'disabled':''} aria-label="Role"><option value="employee" ${u.role==='employee'?'selected':''}>Employee</option><option value="manager" ${u.role==='manager'?'selected':''}>Manager</option></select></td>
    <td class="mute">${new Date(u.created*1000).toLocaleDateString()}</td><td style="text-align:right;white-space:nowrap"><button class="sm" data-n="${esc(u.name)}" onclick="PERSON=this.dataset.n;R=preset('week');show('report')">${ic('report')} Report</button> <button class="sm" data-n="${esc(u.name)}" onclick="resetPw(this.dataset.n)">Reset password</button> <button class="sm del" data-n="${esc(u.name)}" onclick="removePerson(this.dataset.n)" ${me?'disabled':''}>Remove</button></td></tr>`}).join('')}</table></div></div>`}
-async function addPerson(){const v=await ask('Add a person',[{k:'name',label:'Name (they sign in with it)',wide:1},{k:'password',label:'Starting password (8+ characters)',type:'password'},{k:'role',label:'Role',value:'employee',options:[['employee','Employee'],['manager','Manager']]}]);
+async function setEmail(d){const v=await ask('Email for '+d.n,[{k:'email',label:'Email address (for task emails; leave empty for none)',value:d.e,type:'email',wide:1}]);
+ if(v)run(async()=>{await api('users',{name:d.n,role:d.r,email:v.email.trim()});toast('Email saved',1);team()})()}
+async function addPerson(){const v=await ask('Add a person',[{k:'name',label:'Name (they sign in with it)',wide:1},{k:'email',label:'Email (for task emails, optional)',type:'email',wide:1,ph:'name@company.com'},{k:'password',label:'Starting password (8+ characters)',type:'password'},{k:'role',label:'Role',value:'employee',options:[['employee','Employee'],['manager','Manager']]}]);
  if(v)run(async()=>{await api('users',v);META=await api('dart/meta');toast(`${v.name} added`,1);team()})()}
 async function resetPw(n){const v=await ask('New password for '+n,[{k:'password',label:'New password (8+ characters)',type:'password',wide:1}]);
  if(v)run(async()=>{const r=(await api('users')).find(u=>u.name===n);await api('users',{name:n,password:v.password,role:r.role});toast('Password changed',1)})()}
@@ -553,7 +557,8 @@ const removePerson=run(async n=>{if(!confirm(`Remove ${n}? Their past work stays
 // ---------- settings (managers): task types, Excel import, update, about ----------
 let TYPES=null;
 let COS=[], PLS=[];
-async function settings(){const [ty,cos,pls]=await Promise.all([api('dart/types'),api('dart/companies'),api('dart/places')]);TYPES=ty.map(n=>({name:n,was:n}));COS=cos;PLS=pls;
+let MAIL={};
+async function settings(){const [ty,cos,pls,mail]=await Promise.all([api('dart/types'),api('dart/companies'),api('dart/places'),api('dart/mail')]);TYPES=ty.map(n=>({name:n,was:n}));COS=cos;PLS=pls;MAIL=mail;
  const btns=(kind,n)=>`<td style="white-space:nowrap;text-align:right"><button class="sm" data-n="${esc(n)}" onclick="${kind==='companies'?'editCompany':'editPlace'}(this.dataset.n)" aria-label="Edit ${esc(n)}">${ic('edit')}</button> <button class="sm del" data-n="${esc(n)}" onclick="delSaved('${kind}',this.dataset.n)" aria-label="Remove ${esc(n)}">${ic('trash')}</button></td>`;
  $('#view').innerHTML=`<h2>Settings</h2><div class="setg">
   <div class="card"><h3>${ic('building')} Team name</h3><p class="help">Shown at the top of the app and on every report. Use your department or company name.</p>
@@ -575,11 +580,24 @@ async function settings(){const [ty,cos,pls]=await Promise.all([api('dart/types'
    <p class="help">Pick the new <b>OhMyTask.exe</b> and click <b>Upload and restart</b>. It's back in a few seconds with every task, person and setting kept.</p>
    ${ME.frozen?'':'<p class="mute small">This copy runs from source (python dart.py), so uploads are refused here: replace the files by hand.</p>'}
    <div class="row"><input type="file" id="upf" accept=".exe" style="flex:1" aria-label="OhMyTask.exe"><button class="pri" id="upgo" disabled>Upload and restart</button></div><div id="upmsg" class="small" style="margin-top:8px"></div></div>
+  <div class="card"><h3>${ic('report')} Email notifications</h3><p class="help">So a manager can email an employee when giving them a task. Use your company's mail server or Office 365 (smtp.office365.com, 587, STARTTLS) or Gmail (smtp.gmail.com, 587, STARTTLS, with an app password). Add each person's email in <b>Team</b>.</p>
+   <div class="f2" id="mailf"><div><label class="small mute">Mail server</label><input id="m-host" value="${esc(MAIL.smtp_host)}" placeholder="smtp.office365.com" style="width:100%"></div>
+   <div><label class="small mute">Port and security</label><div class="row" style="flex-wrap:nowrap"><input id="m-port" value="${esc(MAIL.smtp_port)}" placeholder="587" style="width:80px">
+    <select id="m-sec" aria-label="Security">${[['starttls','STARTTLS'],['ssl','SSL/TLS'],['none','None']].map(([k,t])=>`<option value="${k}" ${(MAIL.smtp_security||'starttls')===k?'selected':''}>${t}</option>`).join('')}</select></div></div>
+   <div><label class="small mute">User name</label><input id="m-user" value="${esc(MAIL.smtp_user)}" autocomplete="off" style="width:100%"></div>
+   <div><label class="small mute">Password</label><input id="m-pass" type="password" autocomplete="new-password" placeholder="${MAIL.has_password?'saved (leave empty to keep)':''}" style="width:100%"></div>
+   <div style="grid-column:1/-1"><label class="small mute">Send from (email address)</label><input id="m-from" value="${esc(MAIL.smtp_from)}" placeholder="tasks@company.com" style="width:100%"></div></div>
+   <div class="row" style="margin-top:12px"><span class="small ${MAIL.ready?'':'mute'}">${MAIL.ready?ic('check')+' Ready':'Not set up yet'}</span><span class="sp"></span><button onclick="testMail()">Send a test email</button><button class="pri" onclick="saveMail()">Save</button></div></div>
   <div class="card"><h3>${ic('info')} About</h3>${aboutHtml()}</div></div>`;
  drawTypes();
  $('#xf').onchange=run(()=>importXlsx(true));
  $('#upf').onchange=()=>$('#upgo').disabled=!$('#upf').files[0];
  $('#upgo').onclick=run(uploadUpdate)}
+const mailForm=()=>({smtp_host:$('#m-host').value,smtp_port:$('#m-port').value,smtp_security:$('#m-sec').value,smtp_user:$('#m-user').value,smtp_pass:$('#m-pass').value,smtp_from:$('#m-from').value});
+const saveMail=run(async()=>{MAIL=await api('dart/mail',mailForm());META=await api('dart/meta');toast('Email settings saved',1);settings()});
+const testMail=run(async()=>{await api('dart/mail',mailForm());META=await api('dart/meta');const me=(await api('users')).find(u=>same(u.name,ME.user));
+ const v=await ask('Send a test email',[{k:'to',label:'Send it to',value:me&&me.email||'',type:'email',wide:1}]);if(!v)return;
+ toast('Sending…',1);const r=await api('dart/mail/test',{to:v.to});toast('Test email sent to '+r.to+'. Check the inbox (and spam).',1)});
 const saveOrg=run(async()=>{await api('dart/settings',{org:$('#orgn').value});META=await api('dart/meta');$('#orgname').textContent=META.org;drawFoot();toast('Team name saved',1)});
 // fetch first, so a problem shows as a message instead of leaving the app window on an error page
 const download=run(async url=>{const r=await fetch(url);if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'download failed ('+r.status+')')}

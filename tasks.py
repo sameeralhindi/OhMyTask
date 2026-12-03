@@ -3,6 +3,7 @@ department. Managers assign work to anyone and see the whole team; employees log
 their own items. dart.py does logins and permissions; this file is the task data.
 """
 import csv, io, json, re, time, zipfile
+import mailer
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 
@@ -465,7 +466,17 @@ def import_xlsx(c, data, user, dry=True):
 
 def route(c, method, p, q, b, user, manager):
     if p == ["meta"]:
-        return dict(kinds=types(c), statuses=STATUSES, priorities=PRIORITIES, people=people(c) if manager else [user], org=org(c))
+        return dict(kinds=types(c), statuses=STATUSES, priorities=PRIORITIES, people=people(c) if manager else [user], org=org(c),
+                    mail=mailer.public(c)["ready"])
+    if p[:1] == ["mail"]:
+        if not manager:
+            raise PermissionError("only a manager can change the email settings")
+        if p == ["mail"]:
+            return mailer.public(c) if method == "GET" else mailer.save(c, b)
+        if p == ["mail", "test"] and method == "POST":
+            to = mailer.check_address(b.get("to"))
+            mailer.send(c, to, "OhMyTask test email", f"This is a test from OhMyTask ({org(c)}).\nIf you can read this, task emails will reach your team.")
+            return {"ok": True, "to": to}
     if p == ["settings"] and method == "POST":
         if not manager:
             raise PermissionError("only a manager can change settings")

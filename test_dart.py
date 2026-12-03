@@ -282,6 +282,49 @@ assert [i["title"] for i in http("dart/items", cookie=nad)[1]] == ["Weekly revie
 broken = raw_xlsx("<row><c><v>1</v></c></row>").replace(b"sheetData", b"sheetDatx")
 assert http("dart/import?dry=1", cookie=boss, ctype="application/octet-stream", raw=broken)[0] == 400
 
+# ---- email: addresses on accounts, the manager's mail server, "send an email to the employee" ----
+import mailer
+SENT = []
+class FakeSMTP:                                   # stands in for the mail server: records instead of sending
+    fail = False
+    def __init__(self, host, port, timeout=None, context=None): self.host, self.port = host, port
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def starttls(self, context=None): pass
+    def login(self, u, p): self.user = (u, p)
+    def send_message(self, m):
+        if FakeSMTP.fail:
+            raise OSError("connection refused")
+        SENT.append(m)
+mailer.smtplib.SMTP = mailer.smtplib.SMTP_SSL = FakeSMTP
+assert http("users", {"name": "Ali", "role": "employee", "email": "not-an-email"}, boss)[0] == 400
+assert http("users", {"name": "Ali", "role": "employee", "email": "ali@example.com"}, boss)[0] == 200
+assert {u["name"]: u for u in http("users", cookie=boss)[1]}["Ali"]["email"] == "ali@example.com"
+assert http("users", {"name": "Mona", "password": "employee5", "email": "mona@example.com"}, boss)[0] == 200   # email when adding
+assert http("dart/mail", cookie=ali)[0] == 403 and http("dart/meta", cookie=boss)[1]["mail"] is False
+assert http("dart/mail", {"smtp_host": "smtp.example.com", "smtp_port": "abc", "smtp_from": "t@example.com"}, boss)[0] == 400
+mset = http("dart/mail", {"smtp_host": "smtp.example.com", "smtp_port": "587", "smtp_security": "starttls", "smtp_user": "u",
+                          "smtp_pass": "secret-pw", "smtp_from": "tasks@example.com"}, boss)[1]
+assert mset["ready"] and mset["has_password"] and "secret-pw" not in json.dumps(mset) and http("dart/meta", cookie=ali)[1]["mail"] is True
+assert "smtp_pass" not in http("dart/mail", {"smtp_host": "smtp.example.com", "smtp_from": "tasks@example.com"}, boss)[1]   # empty box keeps it
+with dart.db() as c:
+    assert mailer.get(c)["smtp_pass"] == "secret-pw"
+r = http("dart/items", {"title": "Fix the\nswitch", "assignee": "Ali", "due": today, "notify": True}, boss)[1]
+assert r["email"]["ok"] and SENT[-1]["To"] == "ali@example.com" and f"TSK-{r['id']:03d}" in SENT[-1]["Subject"] and "\n" not in SENT[-1]["Subject"]
+assert "Sara gave you a task" in SENT[-1].get_content() and "Due date: " + today in SENT[-1].get_content()
+n = len(SENT)
+assert "email" not in http("dart/items", {"title": "quiet", "assignee": "Ali"}, boss)[1] and len(SENT) == n      # not ticked: no email
+assert "email" not in http("dart/items", {"title": "mine", "notify": True}, ali)[1] and len(SENT) == n          # employees can't send
+r = http("dart/items", {"title": "no address", "assignee": "Sara", "notify": True}, boss)[1]
+assert r["email"]["ok"] is False and "no email address" in r["email"]["msg"] and len(SENT) == n
+FakeSMTP.fail = True
+r = http(f"dart/items/{r['id']}", {"assignee": "Ali", "notify": True}, boss)[1]
+assert r["ok"] and r["email"]["ok"] is False and "couldn't reach" in r["email"]["msg"]            # mail down: the task is still saved
+assert http(f"dart/items/{r and http('dart/items?q=no%20address', cookie=boss)[1][0]['id']}", cookie=boss)[1]["assignee"] == "Ali"
+FakeSMTP.fail = False
+assert http("dart/mail/test", {"to": "boss@example.com"}, boss)[1]["to"] == "boss@example.com" and SENT[-1]["Subject"] == "OhMyTask test email"
+assert http("dart/mail/test", {"to": "boss@example.com"}, ali)[0] == 403
+
 # updates: managers only, and a copy running from source refuses them
 assert http("update/upload", cookie=ali, ctype="application/octet-stream", raw=b"MZ" + b"0" * 2_000_000)[0] == 403
 assert "from source" in http("update/upload", cookie=boss, ctype="application/octet-stream", raw=b"MZ" + b"0" * 2_000_000)[1]["error"]

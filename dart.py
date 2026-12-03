@@ -5,10 +5,10 @@ Built into OhMyTask.exe by build.bat (launcher.py adds the app window and the tr
 import hashlib, json, os, re, secrets, sqlite3, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse, unquote
-import tasks
+import mailer, tasks
 
 APP = "OhMyTask"
-VERSION = "2026.12.01.05"     # bump on every release (date + number); a newer exe replaces an older running copy
+VERSION = "2026.12.03.01"     # bump on every release (date + number); a newer exe replaces an older running copy
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))   # database lives here
 ASSETS = getattr(sys, "_MEIPASS", HERE)                                                             # bundled page + logo
@@ -52,6 +52,8 @@ def init():
         CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY COLLATE NOCASE, salt TEXT, hash TEXT, role TEXT DEFAULT 'employee', created REAL);
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user TEXT, created REAL);""")
         tasks.init(c)
+        if "email" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
+            c.execute("ALTER TABLE users ADD COLUMN email TEXT DEFAULT ''")
 
 
 def pw_hash(pw, salt):
@@ -171,7 +173,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/users":
                 if role != "manager":
                     return self.send({"error": "managers only"}, 403)
-                return self.send([dict(r) for r in c.execute("SELECT name,role,created FROM users ORDER BY name COLLATE NOCASE")])
+                return self.send([dict(r) for r in c.execute("SELECT name,role,created,COALESCE(email,'') email FROM users ORDER BY name COLLATE NOCASE")])
             if u.path == "/api/dart/export.csv":
                 try:
                     data = tasks.export_csv(c, q, user, role == "manager")
@@ -200,7 +202,12 @@ class H(BaseHTTPRequestHandler):
 
     def dart(self, method, path, q, body, user, role, c):
         try:
-            out = tasks.route(c, method, path.split("/")[3:], q, body, user, role == "manager")
+            parts = path.split("/")[3:]
+            out = tasks.route(c, method, parts, q, body, user, role == "manager")
+            if (method == "POST" and body.get("notify") and role == "manager" and parts[:1] == ["items"] and len(parts) <= 2
+                    and isinstance(out, dict)):
+                c.commit()                                      # the task is saved whatever happens to the email
+                out["email"] = self.notify(c, out.get("id") or int(parts[1]), user)
         except PermissionError as e:
             return self.send({"error": str(e)}, 403)
         except KeyError:
@@ -208,6 +215,23 @@ class H(BaseHTTPRequestHandler):
         except ValueError as e:
             return self.send({"error": str(e)}, 400)
         return self.send(out) if out is not None else self.send({"error": "not found"}, 404)
+
+    def notify(self, c, iid, manager):
+        """Email the task to the person it's assigned to. Returns what happened, for the manager's message."""
+        t = c.execute("SELECT * FROM dart_items WHERE id=?", (iid,)).fetchone()
+        r = c.execute("SELECT name, COALESCE(email,'') email FROM users WHERE name=? COLLATE NOCASE", (t["assignee"],)).fetchone()
+        if not r or not r["email"]:
+            return {"ok": False, "msg": f"no email address saved for {t['assignee']} (add it in Team)"}
+        line = lambda k, v: f"  {k}: {v}\n" if v else ""
+        text = (f"Hello {r['name']},\n\n{manager} gave you a task in OhMyTask:\n\n  TSK-{t['id']:03d}  {t['title']}\n"
+                + line("Type", t["kind"]) + line("Customer", t["customer"]) + line("Location", t["location"])
+                + line("Priority", t["priority"].title()) + line("Due date", t["due"]) + line("Notes", t["notes"])
+                + f"\nOpen OhMyTask to see it: http://{self.headers.get('Host', 'localhost:8900')}/\n")
+        try:
+            mailer.send(c, r["email"], f"New task for you: TSK-{t['id']:03d} {t['title']}", text)
+        except ValueError as e:
+            return {"ok": False, "msg": f"email not sent: {e}"}
+        return {"ok": True, "msg": f"emailed {r['email']}"}
 
     def upload(self, u, n):
         """Raw file uploads (new exe, Excel sheet). octet-stream needs a CORS preflight, so other sites can't send one."""
@@ -307,6 +331,10 @@ class H(BaseHTTPRequestHandler):
                 prev = c.execute("SELECT role FROM users WHERE name=?", (name,)).fetchone()
                 if not NAME.match(name):
                     return self.send({"error": "name: 2-40 letters, digits, spaces, . _ @ -"}, 400)
+                try:
+                    email = mailer.check_address(body.get("email")) if "email" in body else None
+                except ValueError as e:
+                    return self.send({"error": str(e)}, 400)
                 if name.lower() == user.lower() and new_role != "manager":
                     return self.send({"error": "you can't remove your own manager role"}, 400)
                 if pw:
@@ -319,6 +347,8 @@ class H(BaseHTTPRequestHandler):
                     c.execute("UPDATE users SET role=? WHERE name=?", (new_role, name))
                 else:
                     return self.send({"error": "a new person needs a password"}, 400)
+                if email is not None:
+                    c.execute("UPDATE users SET email=? WHERE name=?", (email, name))
                 return self.send({"ok": True})
             m = re.fullmatch(r"/api/users/(.+)/delete", u.path)
             if m:

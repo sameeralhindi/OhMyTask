@@ -20,7 +20,8 @@ OhMyTask is a small task tracker for a team and its manager, built first for tec
 - **Saved customers and places:** pick from a list so names are spelled the same every time. Picking a customer fills in its usual location and shows the contact. New names are saved automatically.
 - **Task types are yours:** start with Meeting, Installation, Site-Survey, Project/SLA and Support Call, then add, rename, reorder or remove them. Anyone can add a new type from the task form.
 - **Import from Excel:** load an existing tracker (Task ID, Date, Customer Name, Task Type, Assigned Employee, Priority, Due Date, Status, Remarks). You see a preview first, and rows already imported are skipped.
-- **Accounts:** the first account is the manager, created on the server PC. Managers add people, reset passwords and give manager rights.
+- **Email when you give someone a task:** tick *Send an email to the employee* on the task form, and they get the task details and a link to OhMyTask. It works with your company mail server, Office 365 or Gmail (Settings > Email notifications, with a test button).
+- **Accounts:** the first account is the manager, created on the server PC. Managers add people with their email address, reset passwords and give manager rights.
 - **Updates from the browser:** a manager uploads a new exe and OhMyTask restarts itself with all data kept. The version is in the footer and the About box.
 - Right-click menus on every task and calendar day, and light and dark mode.
 
@@ -37,14 +38,14 @@ OhMyTask is a small task tracker for a team and its manager, built first for tec
 | Tasks per employee | Calendar |
 |---|---|
 | ![Every employee's open and completed tasks side by side](docs/screenshots/by-employee.png) | ![Month calendar with deadlines and completed work](docs/screenshots/calendar.png) |
-| **New task: picking a customer fills in its location and contact** | **Right-click any task** |
+| **New task: customer details filled in, email the employee** | **Right-click any task** |
 | ![Task form with a saved customer picked](docs/screenshots/task-form.png) | ![Right-click menu: start, complete, priority, due date, give to](docs/screenshots/right-click-menu.png) |
-| **Reports (PDF and Excel)** | **Settings: team name, task types, customers, import, update** |
+| **Reports (PDF and Excel)** | **Settings: team name, task types, customers, email, import, update** |
 | ![Report for the whole team with charts](docs/screenshots/report.png) | ![Settings page](docs/screenshots/settings.png) |
 | **Employee: My day** | **Employee: My tasks** |
 | ![Employee home page with today's tasks and their calendar](docs/screenshots/employee-my-day.png) | ![Employee task list grouped by due date](docs/screenshots/employee-my-tasks.png) |
-| **Dark mode** | |
-| ![Overview in dark mode](docs/screenshots/overview-dark.png) | |
+| **Team: people and their emails** | **Dark mode** |
+| ![Team page with each person's email](docs/screenshots/team.png) | ![Overview in dark mode](docs/screenshots/overview-dark.png) |
 
 ## Start
 
@@ -74,7 +75,7 @@ Everything is in `ohmytask.db` next to the program. To back it up, quit OhMyTask
 - `python demo.py` runs a demo with made-up data on port 8901. The password for all demo accounts is at the top of the file.
 - `build.bat` builds `dist\OhMyTask.exe` with PyInstaller. Bump `VERSION` in `dart.py` first (date + number, e.g. `2026.12.01.05`).
 
-The code is Python standard library plus openpyxl for the Excel report. The page is a single HTML file with no frameworks.
+The code is Python standard library (including smtplib for email) plus openpyxl for the Excel report. The page is a single HTML file with no frameworks.
 
 ## License
 Free software under the [GNU GPL v3 or later](LICENSE). No warranty.

@@ -68,6 +68,8 @@ def save_names():
         for name, who, phone in (("Northwind", "Khalid Nasser", "011 410 2200"), ("Contoso", "Maha Fahad", "013 882 1700"),
                                  ("Cedar Clinic", "Dr. Rana Saad", "012 655 3040")):
             c.execute("UPDATE dart_companies SET contact=?, phone=? WHERE name=?", (who, phone, name))
+        for n in TEAM:                                  # example.com addresses never reach anyone
+            c.execute("UPDATE users SET email=? WHERE name=?", (n.split()[0].lower() + "@example.com", n))
 
 
 if __name__ == "__main__":
