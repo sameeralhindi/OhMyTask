@@ -13,3 +13,4 @@ handover/
 *.exe
 *.log
 __pycache__/
+sample-reports/
