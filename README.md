@@ -5,12 +5,12 @@
 *Every task, everyone, one place.*
 
 <p align="center">
-<a href="https://github.com/sameeralhindi/ohmytask/releases/latest"><img src="https://img.shields.io/github/v/release/sameeralhindi/ohmytask?label=download&color=2f5597" alt="Latest release"></a>
-<a href="https://github.com/sameeralhindi/ohmytask/releases"><img src="https://img.shields.io/github/downloads/sameeralhindi/ohmytask/total?color=217346" alt="Downloads"></a>
-<a href="LICENSE"><img src="https://img.shields.io/github/license/sameeralhindi/ohmytask?color=1f4e78" alt="License: GPL-3.0"></a>
+<a href="https://github.com/sameeralhindi/OhMyTask/releases/latest"><img src="https://img.shields.io/github/v/release/sameeralhindi/OhMyTask?label=download&color=2f5597" alt="Latest release"></a>
+<a href="https://github.com/sameeralhindi/OhMyTask/releases"><img src="https://img.shields.io/github/downloads/sameeralhindi/OhMyTask/total?color=217346" alt="Downloads"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/sameeralhindi/OhMyTask?color=1f4e78" alt="License: GPL-3.0"></a>
 <img src="https://img.shields.io/badge/platform-Windows%20%7C%20any%20browser-1f4e78" alt="Windows, any browser">
 <img src="https://img.shields.io/badge/install-none-217346" alt="No install">
-<a href="https://github.com/sameeralhindi/ohmytask/stargazers"><img src="https://img.shields.io/github/stars/sameeralhindi/ohmytask?style=social" alt="Stars"></a>
+<a href="https://github.com/sameeralhindi/OhMyTask/stargazers"><img src="https://img.shields.io/github/stars/sameeralhindi/OhMyTask?style=social" alt="Stars"></a>
 </p>
 
 **Free, self-hosted task tracker for teams and their manager.** Replace the shared Excel tracker with one small app: assign tasks, see everyone's workload, get email notifications, and print clean PDF and Excel reports. No cloud, no subscription, no install.
@@ -36,7 +36,7 @@ OhMyTask is a small task tracker for a team and its manager, built first for tec
 - **Updates from the browser:** a manager uploads a new exe and OhMyTask restarts itself with all data kept. The version is in the footer and the About box.
 - Right-click menus on every task and calendar day, and light and dark mode.
 
-**Download:** get `OhMyTask.exe` from the [latest release](https://github.com/sameeralhindi/ohmytask/releases/latest) and run it. No install needed.
+**Download:** get `OhMyTask.exe` from the [latest release](https://github.com/sameeralhindi/OhMyTask/releases/latest) and run it. No install needed.
 
 ## Screenshots
 
