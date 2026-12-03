@@ -34,4 +34,4 @@ BACKUP
 - All data is in ohmytask.db next to OhMyTask.exe. Copy that file somewhere safe now and then
   (close OhMyTask from the tray icon first, or copy ohmytask.db-wal along with it).
 
-Created by Sameer Alhindi & Mohammad Wahaj.
+Created by Sameer Alhindi.

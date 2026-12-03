@@ -80,4 +80,4 @@ The code is Python standard library (including smtplib for email) plus openpyxl 
 ## License
 Free software under the [GNU GPL v3 or later](LICENSE). No warranty.
 
-Created by Sameer Alhindi & Mohammad Wahaj.
+Created by Sameer Alhindi.

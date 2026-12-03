@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse, unquote
 import mailer, tasks
 
 APP = "OhMyTask"
-VERSION = "2026.12.03.01"     # bump on every release (date + number); a newer exe replaces an older running copy
+VERSION = "2026.12.03.02"     # bump on every release (date + number); a newer exe replaces an older running copy
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))   # database lives here
 ASSETS = getattr(sys, "_MEIPASS", HERE)                                                             # bundled page + logo

@@ -603,7 +603,7 @@ const saveOrg=run(async()=>{await api('dart/settings',{org:$('#orgn').value});ME
 const download=run(async url=>{const r=await fetch(url);if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'download failed ('+r.status+')')}
  const name=((r.headers.get('Content-Disposition')||'').match(/filename="([^"]+)"/)||[])[1]||'OhMyTask report.xlsx', a=document.createElement('a');
  a.href=URL.createObjectURL(await r.blob());a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)});
-function drawFoot(){const f=$('#foot');f.hidden=false;f.innerHTML=`<span class="num">OhMyTask v${esc(ME.version)}</span> · ${esc(META.org)} · created by Sameer Alhindi &amp; Mohammad Wahaj · <a href="#" onclick="about();return false">About</a> · tip: right-click any task`}
+function drawFoot(){const f=$('#foot');f.hidden=false;f.innerHTML=`<span class="num">OhMyTask v${esc(ME.version)}</span> · ${esc(META.org)} · created by Sameer Alhindi · <a href="#" onclick="about();return false">About</a> · tip: right-click any task`}
 async function editCompany(n){const c=COS.find(x=>x.name===n)||{};
  const v=await ask(n?'Edit '+n:'Add a customer',[{k:'name',label:'Customer / company name',value:c.name||'',wide:1},{k:'contact',label:'Contact person',value:c.contact||''},{k:'phone',label:'Phone',value:c.phone||''},
   {k:'email',label:'Email',value:c.email||''},{k:'location',label:'Usual location',value:c.location||'',ph:'Type to search saved places'}],'',{location:PLS.map(p=>p.name)});
@@ -637,7 +637,7 @@ async function uploadUpdate(){const f=$('#upf').files[0], m=$('#upmsg'), was=ME.
  m.textContent='Still restarting. Reload the page in a minute.'}
 const aboutHtml=()=>`<div class="row" style="gap:14px;align-items:center"><img src="/logo.svg" alt="" style="width:56px;height:56px;border-radius:14px"><div><b style="font-size:18px">OhMyTask</b><br><span class="num">version ${esc(ME.version)}</span></div></div>
  <p>Task tracking for any team: tasks, deadlines, calendar, reports and Excel import, for managers and employees.</p>
- <p class="mute small">Created by Sameer Alhindi &amp; Mohammad Wahaj. Everything is stored in <span class="num">ohmytask.db</span> next to the program; back up that one file.</p>`;
+ <p class="mute small">Created by Sameer Alhindi. Everything is stored in <span class="num">ohmytask.db</span> next to the program; back up that one file.</p>`;
 function about(){const d=$('#dlg');d.onclose=null;$('#dlgf').innerHTML=`<h2>About</h2>${aboutHtml()}<div class="row" style="margin-top:14px"><span class="sp"></span><button class="pri" value="ok">Close</button></div>`;d.showModal()}
 
 run(start)();
