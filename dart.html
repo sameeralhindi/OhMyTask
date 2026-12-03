@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OhMyTask</title>
+<link rel="icon" href="/logo.svg">
+<style>
+:root{--bg:#f3f5f8;--pane:#fff;--line:#c9d3e0;--line2:#e3e8ef;--band:#f2f7fa;--fg:#1a2433;--mute:#677489;--acc:#2563eb;--acc2:#e8f0fe;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--field:#fff;--inb:#c9d2df;--shadow:none;
+ --hdr:var(--pane);--hdrfg:var(--fg);}
+:root[data-theme=dark]{--band:#1b2330;--bg:#0f141c;--pane:#171e29;--line:#273244;--line2:#1e2735;--fg:#e3e9f2;--mute:#93a0b4;--acc:#4f8cff;--acc2:#1c2b47;--ok:#34d27a;--bad:#ff6161;--warn:#ffb340;--field:#111821;--inb:#34425a;--shadow:none;}
+/* the two roles look different: managers get an indigo console with a dark bar, employees a light teal workspace */
+/* managers: Excel's navy; employees: Excel's green */
+body.mgr{--acc:#2f5597;--acc2:#d9e1f2;--hdr:#1f4e78;--hdrfg:#fff}
+body.emp{--acc:#217346;--acc2:#dcefe3;--hdr:#185c37;--hdrfg:#fff}
+:root[data-theme=dark] body.mgr{--acc:#6f9be0;--acc2:#1d2b45;--hdr:#132f4a}
+:root[data-theme=dark] body.emp{--acc:#4cbf7f;--acc2:#15301f;--hdr:#0f3a22}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+a{color:var(--acc)}.mute{color:var(--mute)}.small{font-size:12px}
+header{display:flex;align-items:center;gap:14px;padding:10px 20px;background:var(--hdr);color:var(--hdrfg);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+
+.logo{display:flex;align-items:center;gap:12px;font-weight:700;letter-spacing:.06em;font-size:20px;line-height:1.15}.logo small{font-weight:400;letter-spacing:0;opacity:.75;font-size:12px}.logo img{width:46px;height:46px;border-radius:4px;flex:none}.ver{font-size:11px;font-weight:500;letter-spacing:0;opacity:.7;margin-left:4px;font-family:Consolas,ui-monospace,monospace}.tid{font-family:Consolas,ui-monospace,monospace;font-size:11.5px;color:var(--mute);font-weight:600;letter-spacing:.02em}.tl{display:flex;gap:8px;align-items:center;margin-bottom:8px}.tl input{flex:1}.swatch{width:16px;height:16px;border-radius:4px;flex:none}.seg{display:inline-flex;border:1px solid var(--inb);border-radius:4px;overflow:hidden}.seg button{border:0;border-radius:0;padding:6px 14px}.seg button+button{border-left:1px solid var(--inb)}.seg button.on{background:var(--acc);color:#fff}.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:20px}.pcards .card{margin:0}.phead{display:flex;align-items:center;gap:12px;margin-bottom:12px}.phead b{font-size:15px}.num{font-family:Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums}.setg{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:20px}.setg .card{margin:0}
+.role{font-size:11px;font-weight:700;letter-spacing:.08em;padding:3px 9px;border-radius:4px;background:var(--acc);color:#fff;text-transform:uppercase}
+nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}nav button{border:0;background:none;padding:7px 12px;border-radius:4px;color:inherit;opacity:.7;font-weight:600}nav button.on{background:var(--acc2);color:var(--acc);opacity:1}
+header button{background:#ffffff14;border-color:#ffffff38;color:#fff}header nav button{background:none}header nav button.on{background:#ffffff2e;color:#fff;box-shadow:inset 0 -3px 0 #fff}header .mute{color:#d6e2ee}header .role{background:#ffffff26}
+nav button{white-space:nowrap}@media(max-width:1500px){nav{order:9;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;margin:2px -4px 0}}
+main{max-width:1400px;margin:0 auto;padding:22px 24px 48px}
+.card{background:var(--pane);border:1px solid var(--line);border-radius:4px;padding:18px 20px;box-shadow:var(--shadow);margin-bottom:20px}
+h2{font-size:16px;margin:0 0 10px}h3{font-size:12px;margin:0 0 14px;display:flex;align-items:center;gap:6px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+input,select,textarea,button{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--inb);border-radius:4px;padding:7px 10px}
+button{cursor:pointer;background:var(--pane)}button:hover{border-color:var(--acc)}button.pri{background:var(--acc);border-color:var(--acc);color:#fff}button.del{color:var(--bad)}button.sm{padding:3px 9px;font-size:12px}button:disabled{opacity:.4;cursor:default;pointer-events:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{flex:1}
+.chips button{border-radius:4px;padding:5px 12px;font-size:13px}.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.quick button{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:4px;font-weight:600;text-align:left;line-height:1.3}.quick button:hover{background:var(--acc2)}
+.quick i{width:40px;height:40px;border-radius:4px;display:grid;place-items:center;font-style:normal;color:#fff;flex:none}.quick i .ic{width:21px;height:21px;stroke-width:2.1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px}
+.kpi{background:var(--pane);border:1px solid var(--line);border-radius:4px;padding:16px;box-shadow:var(--shadow);display:flex;align-items:center;gap:14px;min-width:0}.kpi .ki{width:44px;height:44px;border-radius:4px;display:grid;place-items:center;flex:none;color:var(--c);background:var(--line2);background:color-mix(in srgb,var(--c) 14%,transparent)}.kpi .ki .ic{width:22px;height:22px}.kpi div{min-width:0}.kpis.mini{grid-template-columns:1fr 1fr;gap:10px;margin:0}.kpis.mini .kpi{box-shadow:none;padding:12px;gap:10px;background:var(--bg)}.kpis.mini .ki{width:36px;height:36px;border-radius:4px}.kpis.mini .ki .ic{width:18px;height:18px}.kpis.mini .kpi b{font-size:20px}
+.kpi b{display:block;font-size:26px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.kpi div span{display:block;color:var(--mute);font-size:12.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-bottom:20px}.grid2>.card{margin:0}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+svg text{fill:var(--mute);font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mute);margin-top:6px}.legend i,.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.pbar{display:grid;grid-template-columns:170px 1fr 160px;gap:10px;align-items:center;margin:7px 0}.pbar .t{height:14px;background:var(--line2);border-radius:4px;overflow:hidden;display:flex}.pbar .t i{display:block;height:100%}
+.pbar b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}@media(max-width:900px){.board{grid-template-columns:1fr}}
+.col{background:var(--line2);border-radius:4px;padding:12px;min-height:200px}.col h3{display:flex;justify-content:space-between;margin:2px 4px 10px}
+.item{background:var(--pane);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:4px;padding:11px 13px;margin-bottom:10px;cursor:pointer;box-shadow:var(--shadow)}
+.item:hover{border-color:var(--acc)}.item .tt{font-weight:600}.meta{font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:1px 8px;font-size:11px;font-weight:600;color:#fff;background:var(--c)}
+.pri-high{color:var(--bad);font-weight:700}.pri-low{color:var(--mute)}.late{color:var(--bad);font-weight:600}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line2);vertical-align:top}th{font-size:12px;color:var(--mute);font-weight:600}
+.empty{color:var(--mute);text-align:center;padding:22px 8px;font-size:13px}
+dialog{background:var(--pane);color:var(--fg);border:1px solid var(--line);border-radius:4px;width:min(560px,94vw);padding:18px 20px}dialog::backdrop{background:#0008}
+dialog label{display:block;font-size:12px;color:var(--mute);margin:9px 0 3px;font-weight:600}dialog input,dialog select,dialog textarea{width:100%}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.center{max-width:380px;margin:9vh auto}.center input{width:100%;margin-bottom:10px}
+#toast{position:fixed;bottom:18px;right:18px;color:#fff;padding:10px 16px;border-radius:4px;display:none;z-index:30;max-width:420px}
+.help{background:var(--acc2);border-radius:4px;padding:9px 13px;font-size:13px;margin-bottom:14px}
+/* task rows (My tasks, My day, calendar day) */
+.trow{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:4px;background:var(--pane);margin-bottom:8px;cursor:pointer}
+.trow:hover{border-color:var(--acc)}.tmain{flex:1;min-width:0}.trow .tt{font-weight:600;overflow-wrap:anywhere}
+.chk{width:24px;height:24px;border-radius:3px;padding:0;border:2px solid var(--inb);flex:none;display:grid;place-items:center;font-weight:700;color:#fff;font-size:13px}
+.chk:hover{border-color:var(--ok);background:var(--acc2)}.isdone .chk{background:var(--ok);border-color:var(--ok)}.isdone .tt{text-decoration:line-through;color:var(--mute)}
+.pill{font-size:11px;font-weight:600;padding:1px 8px;border-radius:4px;background:var(--acc2);color:var(--acc);white-space:nowrap}
+.grp{margin:18px 0 8px;font-size:13px;font-weight:700;display:flex;gap:8px;align-items:center}.grp span{background:var(--line2);border-radius:4px;padding:0 8px;font-size:12px;color:var(--mute)}
+.hello{font-size:22px;font-weight:700;margin:0 0 2px}
+/* manager workload cards */
+.wl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:20px}
+.wl button{text-align:left;padding:12px 14px;border-radius:4px;display:flex;gap:10px;align-items:center}.wl button.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.avatar{width:34px;height:34px;border-radius:3px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+/* calendar */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);border-radius:4px;overflow:hidden}
+.cal>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:108px;padding:4px 5px;cursor:pointer;background:var(--pane);min-width:0}
+.cal>div:hover{background:var(--acc2)}.cal .wd{min-height:0;text-align:center;font-size:12px;font-weight:600;color:var(--mute);background:var(--line2);cursor:default;padding:6px}
+.cal .out{background:var(--bg)}.cal .out .dnum{opacity:.45}.cal .sel{box-shadow:inset 0 0 0 2px var(--acc)}
+.dnum{font-size:12px;font-weight:600;display:inline-block;padding:0 6px;flex:none}.cal .today .dnum{background:var(--acc);color:#fff;border-radius:4px}
+.ev{font-size:11px;line-height:1.4;padding:1px 5px;border-radius:4px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--c);color:#fff}
+.ev.fin{background:var(--line2);color:var(--mute);border-left:3px solid var(--c)}.ev.evlate{box-shadow:inset 0 0 0 2px var(--bad)}
+.more{font-size:11px;color:var(--acc);font-weight:600}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:3px;min-width:0}.cnt{font-size:10px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cnt b{color:var(--warn)}.cnt b.late{color:var(--bad)}.ev b{background:#ffffff40;border-radius:3px;padding:0 3px;margin-right:2px;font-size:10px}.ev.fin b{background:var(--line)}
+.ic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;flex:none}button .ic{margin-right:1px}.meta .ic{width:13px;height:13px;opacity:.75;vertical-align:-2px}.tag .ic{width:12px;height:12px}nav button .ic{width:16px;height:16px;margin-right:3px}.chk .ic{width:15px;height:15px;stroke-width:3}.grp .ic{width:15px;height:15px}.ev .ic{width:11px;height:11px;stroke-width:2.6;margin-right:3px;vertical-align:-1px}.ev .hot{color:#fff;stroke:#fff}.ev.fin .hot{color:var(--bad);stroke:var(--bad)}.legend .ic{width:13px;height:13px}.sugg .ic{width:15px;height:15px;color:var(--mute)}.sugg [role=option].on .ic,.sugg [role=option]:hover .ic{color:var(--acc)}#ctx .ic{width:16px;height:16px;color:var(--mute)}#ctx .del .ic{color:var(--bad)}
+.combo{position:relative}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:10;background:var(--pane);border:1px solid var(--line);border-radius:4px;box-shadow:0 10px 30px #0000002e;max-height:240px;overflow:auto;padding:4px;display:none}
+.sugg [role=option]{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:4px;cursor:pointer;font-size:13px;color:var(--fg)}
+.sugg [role=option].on,.sugg [role=option]:hover{background:var(--acc2);color:var(--acc)}
+.sugg mark{background:none;color:var(--acc);font-weight:700}
+.sugg .hd{font-size:11px;color:var(--mute);font-weight:600;padding:5px 10px 3px;text-transform:uppercase;letter-spacing:.04em}
+.sugg .new{font-size:12px;color:var(--mute);padding:7px 10px;border-top:1px solid var(--line2);margin-top:3px}.sugg .new b{color:var(--fg)}
+select{-webkit-appearance:none;appearance:none;padding-right:30px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a94a6' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:11px}
+select:hover{border-color:var(--acc)}
+.picker{display:grid;grid-template-columns:90px 1fr;gap:10px 12px;align-items:center}.picker>span{font-weight:600;color:var(--mute);font-size:13px}@media(max-width:600px){.picker{grid-template-columns:1fr}}
+@media(max-width:700px){.cal>div{min-height:62px}.ev{font-size:0;height:6px;padding:0}.more{font-size:10px}}
+/* right-click menu */
+#ctx{position:fixed;z-index:25;background:var(--pane);border:1px solid var(--line);border-radius:4px;box-shadow:0 8px 28px #0003;padding:5px;min-width:220px;display:none}
+#ctx button{display:flex;gap:9px;width:100%;border:0;background:none;text-align:left;padding:7px 10px;border-radius:4px}#ctx button:hover,#ctx button:focus-visible{background:var(--acc2)}
+#ctx hr{border:0;border-top:1px solid var(--line);margin:4px 0}#ctx .lbl{font-size:11px;color:var(--mute);padding:4px 10px 0;font-weight:600}
+#ctx .opts{display:flex;gap:3px;padding:3px 6px 5px;flex-wrap:wrap}#ctx .opts button{width:auto;padding:3px 8px;font-size:12px;border:1px solid var(--line)}#ctx select{width:calc(100% - 12px);margin:3px 6px 5px;padding:4px 6px}
+footer{max-width:1400px;margin:0 auto;padding:12px 24px 22px;border-top:1px solid var(--line);color:var(--mute);font-size:12px;text-align:center}footer a{color:var(--mute)}
+/* spreadsheet tables, like the department's Excel tracker */
+.xlwrap{overflow:auto;border:1px solid var(--line);background:var(--pane);max-height:72vh}
+table.xl{border-collapse:collapse;width:100%;font-size:13px}
+.xl th{background:#1f4e78;color:#fff;font-weight:600;text-align:left;padding:8px 10px;border:1px solid #2c5e8c;position:sticky;top:0;white-space:nowrap;z-index:1}
+.xl th.sort{cursor:pointer;user-select:none}.xl th.sort:hover{background:#2f5597}
+.xl td{padding:7px 10px;border:1px solid var(--line2);vertical-align:top}.xl .tid,.xl .dt{white-space:nowrap}
+.xl tbody tr:nth-child(even) td{background:var(--band)}.xl tbody tr[data-id]{cursor:pointer}.xl tbody tr[data-id]:hover td{background:var(--acc2)}
+.st{display:inline-block;padding:1px 8px;border-radius:2px;font-size:12px;font-weight:600;white-space:nowrap}
+.st-pending{background:#fce4d6;color:#9c4a13}.st-in_progress{background:#ddebf7;color:#1f4e78}.st-done{background:#e2efda;color:#375623}
+.rephead{display:flex;gap:14px;align-items:center;border-bottom:3px solid #1f4e78;padding-bottom:12px;margin-bottom:18px}.rephead img{width:56px;height:56px;border-radius:4px}
+.rephead h1{margin:0;font-size:22px;color:#1f4e78}:root[data-theme=dark] .rephead h1{color:#9cc0ee}
+@media print{@page{size:A4 landscape;margin:11mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ header,.noprint{display:none!important}body{background:#fff;color:#000;font-size:12px}main{padding:0;max-width:none}
+ .card{box-shadow:none;border:1px solid #c9d3e0;break-inside:avoid}.grid2{grid-template-columns:1fr 1fr!important}.kpis{grid-template-columns:repeat(4,1fr)!important}
+ .xlwrap{max-height:none;overflow:visible;border:0}.xl thead{display:table-header-group}.xl tr{break-inside:avoid}.xl th{position:static}}
+@media(max-width:600px){main{padding:12px}.pbar{grid-template-columns:90px 1fr 70px}.f2{grid-template-columns:1fr}}
+</style></head><body>
+<header class="noprint" id="hdr" hidden>
+ <div class="logo"><img src="/logo.svg" alt="">
+  <div>OhMyTask<br><small id="orgname">Task tracker</small></div></div><span class="role" id="role"></span>
+ <nav id="nav"></nav>
+ <button id="theme" title="Switch light / dark">Dark</button>
+ <span id="who" class="mute small"></span><button class="sm" onclick="about()">About</button><button class="sm" onclick="changePw()">Password</button><button class="sm" onclick="logout()">Sign out</button>
+</header>
+<main id="view"></main>
+<footer class="noprint" id="foot" hidden></footer>
+<dialog id="dlg"><form method="dialog" id="dlgf"></form></dialog>
+<div id="ctx" role="menu"></div>
+<div id="toast" role="alert"></div>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LABEL={pending:'Pending',in_progress:'In-Progress',done:'Complete',low:'Low',medium:'Medium',high:'High'};   // same words as the department's Excel tracker
+// one line-icon set (stroke = text colour), so icons are white on coloured squares and grey in details
+const SV={visit:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+ call:'<path d="M5 3.5h3.5l2 5-2.6 1.6a11 11 0 0 0 5 5l1.6-2.6 5 2v3.5a2 2 0 0 1-2 2A17 17 0 0 1 3 5.5a2 2 0 0 1 2-2z"/>',
+ troubleshooting:'<path d="M14.5 3.5a5 5 0 0 0-4.3 7.1L3.5 17.3a2.1 2.1 0 0 0 3 3l6.7-6.7a5 5 0 0 0 7.1-4.3l-3 3-2.8-.6-.6-2.8z"/>',
+ installation:'<path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>',
+ maintenance:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+ meeting:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.9a3.2 3.2 0 0 1 0 6.2M17.5 14.2A6 6 0 0 1 21 20"/>',
+ other:'<path d="M6 3h8.5L19 7.5V21H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12.5l4.5 4.5L19 7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+ cal:'<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ building:'<path d="M4 21V5.5L12 3v18M12 8.5h8V21M3 21h18M7 8h2M7 12h2M7 16h2M15 12.5h2M15 16.5h2"/>',
+ chart:'<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',board:'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/>',
+ report:'<path d="M6 3h8.5L19 7.5V21H6z"/><path d="M14 3v5h5M9 17v-3M12 17v-6M15 17v-2"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
+ tasks:'<path d="M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/>',
+ print:'<path d="M7 9V3.5h10V9M7 17H4v-7.5h16V17h-3"/><path d="M7 14h10v7H7z"/>',download:'<path d="M12 4v11M7 10l5 5 5-5M4 20h16"/>',
+ play:'<path d="M7.5 5l11 7-11 7z"/>',undo:'<path d="M4 9h11a5 5 0 0 1 0 10H9M8 5L4 9l4 4"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13.5h10L18 7M9 7V4h6v3"/>',
+ edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+ alert:'<path d="M12 3.5l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.3"/>',flag:'<path d="M5 21V4h12l-2.5 4.5L17 13H5"/>',
+ progress:'<path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1M20.5 4v4.5H16"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ team:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.9a3.2 3.2 0 0 1 0 6.2M17.5 14.2A6 6 0 0 1 21 20"/>',
+ list:'<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/>',
+ new:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3"/>',
+ gear:'<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+ upload:'<path d="M12 20V9M7 14l5-5 5 5M4 4h16"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.3"/>',
+ up:'<path d="M6 15l6-6 6 6"/>',down:'<path d="M6 9l6 6 6-6"/>'};
+const ic=(n,cls='')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${SV[n]||''}</svg>`;
+// task types are the manager's own list: colour by position in it, icon by what the name sounds like
+const PAL=['#4f46e5','#0891b2','#ea580c','#16a34a','#db2777','#7c3aed','#ca8a04','#0d9488','#dc2626','#2563eb','#9333ea','#65a30d'];
+const STC={pending:'#ed7d31',in_progress:'#2f5597',done:'#70ad47'};
+const col=k=>STC[k]?STC[k]:(i=>i<0?'#64748b':PAL[i%PAL.length])((META.kinds||[]).indexOf(k)), L=k=>esc(LABEL[k]||k);   // labels and type names are always escaped: a type is text anyone can type
+const kicon=k=>{const s=String(k).toLowerCase();return ic(/meet/.test(s)?'meeting':/install/.test(s)?'installation':/survey|visit|site/.test(s)?'visit':/call|support|phone/.test(s)?'call':
+ /project|sla/.test(s)?'report':/troubl|fault|repair|fix/.test(s)?'troubleshooting':/mainten|service/.test(s)?'maintenance':'other')};
+const ICON=new Proxy({},{get:(_,k)=>kicon(k)});
+const same=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();   // names match whatever the capitals, like sign-in does
+function empStats(list){const names=[];for(const n of [...META.people,...list.map(i=>i.assignee)])if(!names.some(x=>same(x,n)))names.push(n);
+ return names.map(n=>{const a=list.filter(i=>same(i.assignee,n));return {n,known:META.people.some(x=>same(x,n)),a,pend:a.filter(i=>i.status==='pending').length,
+  prog:a.filter(i=>i.status==='in_progress').length,done:a.filter(i=>i.status==='done').length,late:a.filter(isLate).length}})
+  .filter(p=>p.a.length).sort((x,y)=>(y.pend+y.prog)-(x.pend+x.prog)||x.n.localeCompare(y.n))}
+function empBars(P){const max=Math.max(1,...P.map(p=>p.pend+p.prog+p.done));
+ return (P.map(p=>`<div class="pbar"><b title="${esc(p.n)}">${esc(p.n)}</b><div class="t" title="${p.pend} pending, ${p.prog} in progress, ${p.done} complete"><i style="width:${100*p.pend/max}%;background:${STC.pending}"></i><i style="width:${100*p.prog/max}%;background:${STC.in_progress}"></i><i style="width:${100*p.done/max}%;background:${STC.done}"></i></div>
+  <span class="small num">${p.pend+p.prog} open${p.late?` · <span class="late">${p.late} late</span>`:''} · ${p.done} complete</span></div>`).join('')||'<div class="empty">No tasks in this period.</div>')+
+  `<div class="legend"><span><i style="background:${STC.pending}"></i>Pending</span><span><i style="background:${STC.in_progress}"></i>In-Progress</span><span><i style="background:${STC.done}"></i>Complete</span></div>`}
+const stCount=list=>({pending:list.filter(i=>i.status==='pending').length,in_progress:list.filter(i=>i.status==='in_progress').length,done:list.filter(i=>i.status==='done').length});
+const stTiles=(c,late,doneLabel='Complete')=>`<div class="kpis">${kpi(c.pending,'Pending',STC.pending,'',ic('clock'))}${kpi(c.in_progress,'In-Progress',STC.in_progress,'',ic('progress'))}${kpi(c.done,doneLabel,STC.done,'',ic('check'))}${kpi(late,'Overdue','#c00000','',ic('alert'))}</div>`;
+const tid=i=>'TSK-'+String(i.id).padStart(3,'0');
+const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const TODAY=()=>iso(new Date());
+// one date style everywhere, like the Excel tracker: "02 Oct 2026", and "02 Oct 2026, 09:38" for times
+const dmy=d=>d.toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'});
+const nice=s=>s?dmy(new Date(s+'T00:00')):'';
+const when=t=>t?new Date(t*1000).toLocaleString(undefined,{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+const byDone=a=>a.slice().sort((x,y)=>(y.done||0)-(x.done||0));   // completed work: newest first, everywhere
+const isOpen=i=>i.status==='pending'||i.status==='in_progress', isLate=i=>isOpen(i)&&i.due&&i.due<TODAY();
+const mondayOf=d=>addDays(d,-((d.getDay()+6)%7));
+let ME={}, META={}, MGR=false, view='', R=null, PERSON='', BOARDQ={q:'',kind:'',status:''}, BOARDMODE='table', SORT={k:'id',d:-1}, CAL=new Date(), SELDAY=null;
+
+// theme: light by default, the choice is remembered on this computer
+function setTheme(t){document.documentElement.dataset.theme=t;$('#theme').innerHTML=t==='dark'?ic('sun')+' Light':ic('moon')+' Dark';try{localStorage.setItem('dart-theme',t)}catch(e){}}
+try{document.documentElement.dataset.theme=localStorage.getItem('dart-theme')||'light'}catch(e){}
+
+async function api(u,b){const r=await fetch('/api/'+u,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+ const j=await r.json().catch(()=>({error:r.statusText}));if(r.status===401&&u!=='login'){location.reload();throw new Error('signed out')}if(!r.ok)throw new Error(j.error||r.status);return j}
+function toast(m,ok){const t=$('#toast');t.textContent=m.message||m;t.style.background=ok?'var(--ok)':'var(--bad)';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',4000)}
+const run=f=>async(...a)=>{try{return await f(...a)}catch(e){toast(e)}};
+const qs=o=>new URLSearchParams(Object.entries(o).filter(([,v])=>v)).toString();
+const personChips=(redraw,all=ic('team')+' Everyone')=>MGR?`<div class="row chips">${['',...META.people].map(p=>`<button class="${p===PERSON?'on':''}" data-p="${esc(p)}" onclick="PERSON=this.dataset.p;${redraw}()">${p?esc(p):all}</button>`).join('')}</div>`:'';
+const personPick=redraw=>MGR?`<select onchange="PERSON=this.value;${redraw}()" aria-label="Person"><option value="">Whole team</option>${META.people.map(p=>`<option ${p===PERSON?'selected':''}>${esc(p)}</option>`).join('')}</select>`:'';
+
+// ---------- date ranges ----------
+function preset(p){const t=new Date();
+ const m={today:[t,t,'Today'],yesterday:[addDays(t,-1),addDays(t,-1),'Yesterday'],week:[mondayOf(t),t,'This week'],
+  d7:[addDays(t,-6),t,'Last 7 days'],month:[new Date(t.getFullYear(),t.getMonth(),1),t,'This month'],d30:[addDays(t,-29),t,'Last 30 days']}[p];
+ return {p,from:iso(m[0]),to:iso(m[1]),label:m[2]}}
+R=preset('today');
+function rangeBar(redraw,noPerson){const ps=['today','yesterday','week','d7','month','d30'];
+ return `<div class="row chips noprint" style="margin-bottom:14px">${ps.map(p=>`<button class="${R.p===p?'on':''}" onclick="R=preset('${p}');${redraw}()">${preset(p).label}</button>`).join('')}
+  <span class="mute small" style="margin-left:6px">or</span><input type="date" id="rf" value="${R.from}" aria-label="From"><span class="mute">→</span><input type="date" id="rt" value="${R.to}" aria-label="To">
+  <button onclick="R={p:'',from:$('#rf').value,to:$('#rt').value};${redraw}()">Show</button><span class="sp"></span>${noPerson?'':personPick(redraw)}</div>`}
+const rangeText=()=>R.from===R.to?nice(R.from):`${nice(R.from)} – ${nice(R.to)}`;
+
+// ---------- start / sign-in ----------
+const NAV={mgr:[['dash','chart','Overview'],['board','board','Team tasks'],['cal','cal','Calendar'],['report','report','Reports'],['team','team','Team'],['settings','gear','Settings']],
+ emp:[['myday','sun','My day'],['mytasks','tasks','My tasks'],['cal','cal','Calendar'],['report','report','My report']]};
+async function start(){ME=await api('me');
+ if(!ME.user)return signIn();
+ META=await api('dart/meta');MGR=ME.role==='manager';const r=MGR?'mgr':'emp';document.body.classList.add(r);
+ $('#hdr').hidden=false;$('#role').textContent=MGR?'Manager console':'My workspace';$('#who').textContent=ME.user;$('#orgname').textContent=META.org;drawFoot();
+ $('#nav').innerHTML=NAV[r].map(([v,i,t])=>`<button data-v="${v}">${ic(i)} ${t}</button>`).join('');
+ document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+ $('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');setTheme(document.documentElement.dataset.theme);
+ show(NAV[r][0][0])}
+function signIn(){const first=ME.setup;
+ $('#view').innerHTML=`<div class="card center"><div class="logo" style="justify-content:center;margin-bottom:14px"><img src="/logo.svg" alt="" style="width:64px;height:64px;border-radius:4px"><div>OhMyTask<br><small>Task tracker for your team</small></div></div>
+  ${first?(ME.local?`<p class="help">Welcome! Create the <b>manager</b> account first. You can add your team after.</p>`:`<p class="help">OhMyTask isn't set up yet. Open it on the PC that runs it to create the manager account.</p>`):''}
+  <form id="lf"><input id="ln" placeholder="Your name" autocomplete="username" required aria-label="Your name"><input id="lp" type="password" placeholder="Password${first?' (8+ characters)':''}" autocomplete="${first?'new-password':'current-password'}" required aria-label="Password">
+  <button class="pri" style="width:100%">${first?'Create manager account':'Sign in'}</button></form></div>`;
+ $('#lf').onsubmit=run(async e=>{e.preventDefault();await api(first?'setup':'login',{name:$('#ln').value,password:$('#lp').value});location.reload()})}
+const logout=run(async()=>{await api('logout',{});location.reload()});
+async function changePw(){const v=await ask('Change your password',[{k:'old',label:'Current password',type:'password'},{k:'new',label:'New password (8+ characters)',type:'password'}]);
+ if(v)run(async()=>{await api('password',v);toast('Password changed',1)})()}
+
+function show(v){view=v;closeCtx();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));run({dash,board,report,team,myday,mytasks,cal,settings}[v])()}
+const refresh=()=>show(view);
+
+// ---------- dialog ----------
+// Cancel is type=button so pressing Enter in a field saves instead of throwing the form away
+function ask(title,fields,extra='',lists={}){return new Promise(res=>{const f=$('#dlgf');
+ const inp=x=>x.options?`<select id="d-${x.k}">${x.options.map(o=>`<option value="${esc(o[0])}" ${o[0]==x.value?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`
+  :x.type==='area'?`<textarea id="d-${x.k}" rows="3" placeholder="${esc(x.ph||'')}">${esc(x.value)}</textarea>`
+  :`<input id="d-${x.k}" type="${x.type||'text'}" value="${esc(x.value)}" placeholder="${esc(x.ph||'')}" ${x.min!=null?`min="${x.min}"`:''} ${lists[x.k]?'autocomplete="off"':''}>`;
+ f.innerHTML=`<h2>${esc(title)}</h2><div class="f2">`+fields.map(x=>`<div style="${x.wide?'grid-column:1/-1':''}"><label for="d-${x.k}">${esc(x.label)}</label>${inp(x)}</div>`).join('')+
+  `</div><div class="row" style="margin-top:16px">${extra}<span class="sp"></span><button type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button><button class="pri" value="ok">Save</button></div>`;
+ const d=$('#dlg');d.onclose=()=>res(d.returnValue==='ok'?Object.fromEntries(fields.map(x=>[x.k,$('#d-'+x.k).value])):null);d.returnValue='';d.showModal();
+ for(const [k,a] of Object.entries(lists))combo($('#d-'+k),a,SUGICON[k]||'•',k==='title');
+ const first=f.querySelector('#d-title');if(first)first.focus()})}
+
+// themed type-ahead: saved names, typed part highlighted, arrow keys + Enter, and a clear note when a name is new
+const SUGICON={customer:ic('building'),location:ic('visit'),title:ic('other')};
+function combo(inp,items,icon,typingOnly){const box=document.createElement('div');box.className='sugg';box.id=inp.id+'-list';box.setAttribute('role','listbox');
+ inp.parentNode.classList.add('combo');inp.after(box);
+ for(const [k,v] of Object.entries({role:'combobox','aria-autocomplete':'list','aria-controls':box.id,'aria-expanded':'false'}))inp.setAttribute(k,v);
+ let hits=[],act=-1;
+ const close=()=>{box.style.display='none';inp.setAttribute('aria-expanded','false');inp.removeAttribute('aria-activedescendant');act=-1};
+ const hl=v=>{const q=inp.value.trim(),i=q?v.toLowerCase().indexOf(q.toLowerCase()):-1;return i<0?esc(v):esc(v.slice(0,i))+'<mark>'+esc(v.slice(i,i+q.length))+'</mark>'+esc(v.slice(i+q.length))};
+ const draw=()=>{const raw=inp.value.trim(), q=raw.toLowerCase();
+  if(typingOnly&&!q)return close();
+  hits=items.filter(v=>v.toLowerCase().includes(q)).sort((a,b)=>b.toLowerCase().startsWith(q)-a.toLowerCase().startsWith(q)).slice(0,8);
+  const exact=items.some(v=>v.toLowerCase()===q);
+  if(exact&&hits.length===1)return close();             // already one of the saved names
+  let h=hits.length?`<div class="hd">${q?'Saved names that match':'Saved names · pick one'}</div>`+hits.map((v,i)=>`<div role="option" id="${box.id}-${i}" data-i="${i}" class="${i===act?'on':''}" aria-selected="${i===act}">${icon}<span>${hl(v)}</span></div>`).join(''):'';
+  if(q&&!exact)h+=`<div class="new">${ic('plus')} <b>${esc(raw)}</b> is new and will be saved for next time${hits.length?'. Pick one above if you meant that.':''}</div>`;
+  if(!h)return close();
+  box.innerHTML=h;box.style.display='block';inp.setAttribute('aria-expanded','true');
+  if(act>=0){inp.setAttribute('aria-activedescendant',`${box.id}-${act}`);box.querySelector('.on').scrollIntoView({block:'nearest'})}else inp.removeAttribute('aria-activedescendant')};
+ const pick=i=>{inp.value=hits[i];close();inp.dispatchEvent(new Event('change'))};
+ inp.addEventListener('input',()=>{act=-1;draw()});inp.addEventListener('focus',draw);inp.addEventListener('blur',()=>setTimeout(close,120));
+ box.addEventListener('mousedown',e=>{const o=e.target.closest('[data-i]');if(o){e.preventDefault();pick(+o.dataset.i)}});
+ inp.addEventListener('keydown',e=>{if(box.style.display!=='block'||!hits.length&&e.key!=='Escape')return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();act=(act+(e.key==='ArrowDown'?1:-1)+hits.length+(act<0&&e.key==='ArrowUp'?1:0))%hits.length;draw()}
+  else if(e.key==='Enter'&&act>=0){e.preventDefault();pick(act)}
+  else if(e.key==='Escape'){e.preventDefault();close()}})}
+
+async function editItem(id,preset={}){
+ const [it,sug]=await Promise.all([id?api('dart/items/'+id):{kind:META.kinds[0],status:'pending',priority:'medium',assignee:ME.user,due:'',...preset},api('dart/suggest').catch(()=>({}))]);
+ const ppl=META.people.some(p=>same(p,it.assignee))?META.people:[...META.people,it.assignee];   // a removed person's work keeps its owner
+ const fields=[{k:'kind',label:'Task type',value:it.kind,options:[...(META.kinds.includes(it.kind)?META.kinds:[...META.kinds,it.kind]).map(k=>[k,k]),['__new','+ New type…']]},
+  {k:'status',label:'Status',value:it.status,options:META.statuses.map(k=>[k,L(k)])},
+  {k:'title',label:'Remarks (what is the task?)',value:it.title,ph:'e.g. Router down at branch office',wide:1},
+  {k:'customer',label:'Customer',value:it.customer,ph:'Type to search saved customers'},{k:'location',label:'Location',value:it.location,ph:'Type to search saved places'},
+  ...(MGR?[{k:'assignee',label:'Assigned employee',value:it.assignee,options:ppl.map(p=>[p,p])}]:[]),
+  {k:'priority',label:'Priority',value:it.priority,options:META.priorities.map(k=>[k,L(k)])},
+  ...(MGR?[{k:'due',label:'Due date (optional)',value:it.due,type:'date'}]:[]),
+  {k:'notes',label:'Notes',value:it.notes,type:'area',wide:1,ph:'What was done, what is left…'}];
+ const canDel=id&&(MGR||it.created_by===ME.user);
+ const times=id?[`added by ${esc(it.created_by)} ${when(it.created)}`,it.started?`started ${when(it.started)}`:'',it.done?`completed ${when(it.done)}`:'',!MGR&&it.due?`due ${nice(it.due)} (set by your manager)`:''].filter(Boolean).join(' · '):'';
+ const pr=ask(id?'Edit '+tid(it):'New task',fields,(canDel?`<button type="button" class="del" onclick="delItem(${id})">Delete</button>`:'')+(times?`<span class="mute small" style="flex-basis:100%;order:-1">${times}</span>`:''),
+  {title:sug.title||[],customer:sug.customer||[],location:sug.location||[]});
+ hookForm(sug.companies||{});const v=await pr;
+ if(v&&v.kind==='__new'){v.kind=(($('#d-newkind')||{}).value||'').trim();v.new_type=1;if(!v.kind)return toast('Type a name for the new task type')}
+ if(v)run(async()=>{const r=await api('dart/items'+(id?'/'+id:''),v);if(v.new_type)META=await api('dart/meta');
+  toast((id?'Saved':'Added')+(r.new_company?` · new customer saved: ${r.new_company}`:'')+(r.new_place?` · new place saved: ${r.new_place}`:''),1);refresh()})()}
+// "+ New type…" opens a name box; picking a saved company fills its usual location and shows its contact
+function hookForm(cos){const k=$('#d-kind');
+ k.onchange=()=>{let n=$('#d-newkind');if(k.value==='__new'){if(!n){k.insertAdjacentHTML('afterend','<input id="d-newkind" placeholder="Name of the new type, e.g. Network Audit" style="margin-top:6px" aria-label="New task type name">');n=$('#d-newkind')}n.focus()}else if(n)n.remove()};
+ const cu=$('#d-customer'), lo=$('#d-location');if(!cu)return;
+ cu.closest('div').insertAdjacentHTML('beforeend','<div id="d-cinfo" class="small mute" style="margin-top:3px;min-height:1.2em"></div>');
+ const info=()=>{const name=cu.value.trim().toLowerCase(), key=Object.keys(cos).find(n=>n.toLowerCase()===name), d=key&&cos[key];
+  $('#d-cinfo').textContent=d?([d.contact,d.phone,d.email].filter(Boolean).join(' · ')||'Saved customer'):name?'New customer: it will be saved for next time':'';
+  if(d&&d.location&&lo&&!lo.value.trim())lo.value=d.location};
+ cu.addEventListener('change',info);cu.addEventListener('blur',()=>setTimeout(info,150));info()}
+const delItem=run(async id=>{if(!confirm('Delete this item for good?'))return;$('#dlg').close();closeCtx();await api(`dart/items/${id}/delete`,{});toast('Deleted',1);refresh()});
+const patch=run(async(id,b,msg)=>{closeCtx();await api('dart/items/'+id,b);if(msg)toast(msg,1);refresh()});
+const setStatus=(id,s)=>patch(id,{status:s},s==='done'?'Complete ✓ (time saved)':s==='in_progress'?'Started (time saved)':'');
+const copyItem=run(async id=>{closeCtx();const i=await api('dart/items/'+id), b={};
+ for(const k of ['kind','title','notes','priority','customer','location'])b[k]=i[k];if(MGR){b.assignee=i.assignee;b.due=i.due}
+ const r=await api('dart/items',{...b,status:'pending'});toast('Copy made',1);editItem(r.id)});
+
+// ---------- right-click menu (works on any task anywhere, and on calendar days) ----------
+function closeCtx(){const m=$('#ctx');if(m)m.style.display='none'}
+function openCtx(x,y,html){const m=$('#ctx');m.innerHTML=html;m.style.display='block';
+ m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+'px';(m.querySelector('button')||m).focus()}
+document.addEventListener('contextmenu',e=>{const t=e.target.closest('[data-id]'), d=e.target.closest('[data-day]');
+ if(!t&&!d||e.target.closest('dialog'))return;e.preventDefault();
+ if(t){const id=+t.dataset.id, st=t.dataset.st, inD=n=>iso(addDays(new Date(),n));
+  openCtx(e.clientX,e.clientY,`<button onclick="closeCtx();editItem(${id})">${ic('edit')} Open / edit</button>
+   ${st==='pending'?`<button onclick="setStatus(${id},'in_progress')">${ic('play')} Start (saves the start time)</button>`:''}
+   ${st==='done'?`<button onclick="setStatus(${id},'pending')">${ic('undo')} Open it again</button>`:`<button onclick="setStatus(${id},'done')">${ic('check')} Mark as complete</button>`}
+   <button onclick="copyItem(${id})">${ic('copy')} Make a copy</button><hr>
+   <div class="lbl">Priority</div><div class="opts">${META.priorities.map(p=>`<button onclick="patch(${id},{priority:'${p}'},'Priority: ${L(p)}')">${L(p)}</button>`).join('')}</div>
+   ${MGR?`<div class="lbl">Due</div><div class="opts"><button onclick="patch(${id},{due:'${inD(0)}'},'Due today')">Today</button><button onclick="patch(${id},{due:'${inD(1)}'},'Due tomorrow')">Tomorrow</button><button onclick="patch(${id},{due:'${inD(7)}'},'Due next week')">Next week</button><button onclick="patch(${id},{due:''},'No due date')">None</button></div>`:''}
+   ${MGR?`<div class="lbl">Give to</div><select aria-label="Give to" onchange="patch(${id},{assignee:this.value},'Given to '+this.value)"><option value="">Choose a person…</option>${META.people.map(p=>`<option>${esc(p)}</option>`).join('')}</select>`:''}
+   <hr><button class="del" onclick="delItem(${id})">${ic('trash')} Delete</button>`)}
+ else{const day=d.dataset.day;
+  openCtx(e.clientX,e.clientY,`<div class="lbl">${nice(day)}</div>${MGR?`<button onclick="closeCtx();editItem(0,{due:'${day}'})">${ic('plus')} New task due this day</button>
+   ${META.kinds.slice(0,4).map((k,n)=>`<button onclick="closeCtx();editItem(0,{kind:META.kinds[${n}],due:'${day}'})">${ICON[k]} ${esc(k)} due this day</button>`).join('')}`:''}
+   <button onclick="closeCtx();SELDAY='${day}';cal()">${ic('list')} See this day</button>`)}});
+document.addEventListener('click',e=>{if(!e.target.closest('#ctx'))closeCtx()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCtx()});
+addEventListener('scroll',closeCtx,true);addEventListener('resize',closeCtx);
+
+// ---------- shared pieces ----------
+function trow(i,showWho){const done=i.status==='done', late=isLate(i);
+ return `<div class="trow${done?' isdone':''}" style="--c:${col(i.kind)}" data-id="${i.id}" data-st="${i.status}" onclick="editItem(${i.id})" title="Click to open · right-click for more">
+  <button class="chk" title="${done?'Open it again':'Mark as complete'}" aria-label="${done?'Open it again':'Mark as complete'}" onclick="event.stopPropagation();setStatus(${i.id},'${done?'pending':'done'}')">${done?ic('check'):''}</button>
+  <div class="tmain"><div class="tt"><span class="tid">${tid(i)}</span> ${esc(i.title)}</div><div class="meta"><span class="tag" style="--c:${col(i.kind)}">${ICON[i.kind]} ${esc(i.kind)}</span>
+   ${showWho?`<span>${ic('user')} ${esc(i.assignee)}</span>`:''}${i.created_by&&i.created_by!==i.assignee&&i.created_by!==ME.user?`<span>from ${esc(i.created_by)}</span>`:''}${i.customer?`<span>${ic('building')} ${esc(i.customer)}</span>`:''}${i.location?`<span>${ic('visit')} ${esc(i.location)}</span>`:''}
+   ${i.due&&!done?`<span class="${late?'late':''}">${ic('cal')} ${nice(i.due)}${late?' · late':''}</span>`:''}${i.started&&!done?`<span>${ic('play')} started ${when(i.started)}</span>`:''}${done?`<span>${ic('check')} completed ${when(i.done)}</span>`:''}</div></div>
+  ${i.priority!=='medium'?`<span class="small pri-${i.priority}">${L(i.priority)}</span>`:''}
+  ${i.status==='in_progress'?'<span class="pill">In-Progress</span>':i.status==='pending'?`<button class="sm" onclick="event.stopPropagation();setStatus(${i.id},'in_progress')">${ic('play')} Start</button>`:''}</div>`}
+const quickLog=()=>`<div class="card noprint"><h3>Log something quickly</h3><div class="quick">
+  ${META.kinds.slice(0,4).map((k,n)=>`<button onclick="editItem(0,{kind:META.kinds[${n}],status:'done'})"><i style="background:${col(k)}">${ICON[k]}</i><span>${esc(k)}<br><span class="mute small" style="font-weight:400">log as complete</span></span></button>`).join('')}
+  <button onclick="editItem(0)"><i style="background:var(--acc)">${ic('plus')}</i><span>New task<br><span class="mute small" style="font-weight:400">${MGR?'to do / assign':'add to my list'}</span></span></button></div></div>`;
+const KI={Completed:'check',Done:'check','Pending now':'clock','Still open':'clock',Overdue:'alert','High priority':'flag','New items added':'plus','In-Progress':'progress'};
+const kpi=(n,lbl,c,sub='',icon)=>`<div class="kpi" style="--c:${c}"><span class="ki">${icon||ic(KI[lbl]||'chart')}</span><div><b class="num">${n}</b><span>${esc(lbl)}${sub?` · ${sub}`:''}</span></div></div>`;
+const topKinds=(K,n)=>Object.entries(K).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([k,v])=>kpi(v,k,col(k),'',ICON[k])).join('');
+
+// ---------- charts (plain SVG, no libraries) ----------
+function stackedBars(cols,keys,label){   // cols: [{x, short, v:{key:n}}]
+ const W=640,H=230,l=30,b=26,t=10, tot=cols.map(c=>keys.reduce((a,k)=>a+(c.v[k]||0),0)), max=Math.max(1,...tot), top=Math.ceil(max/4)*4||4;
+ const bw=(W-l)/cols.length, y=v=>H-b-(H-b-t)*v/top, every=Math.ceil(cols.length/12);
+ let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label)}">`;
+ for(let i=0;i<=4;i++){const v=top*i/4;s+=`<line x1="${l}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line2)"/><text x="${l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`}
+ cols.forEach((c,i)=>{let acc=0;const x=l+i*bw+bw*.18,w=bw*.64;
+  keys.forEach(k=>{const n=c.v[k]||0;if(!n)return;s+=`<rect x="${x}" y="${y(acc+n)}" width="${w}" height="${y(acc)-y(acc+n)}" fill="${col(k)}" rx="2"><title>${esc(c.x)}: ${n} ${L(k)}</title></rect>`;acc+=n});
+  if(tot[i])s+=`<text x="${x+w/2}" y="${y(tot[i])-4}" text-anchor="middle" style="fill:var(--fg);font-weight:600">${tot[i]}</text>`;
+  if(i%every===0)s+=`<text x="${x+w/2}" y="${H-8}" text-anchor="middle">${esc(c.short)}</text>`});
+ return s+'</svg>'}
+function donut(data,center){const r=70,C=2*Math.PI*r, tot=Object.values(data).reduce((a,b)=>a+b,0);let off=0, s=`<svg viewBox="0 0 200 200" width="190" role="img" aria-label="Share by type">`;
+ s+=`<circle cx="100" cy="100" r="${r}" fill="none" stroke="var(--line2)" stroke-width="26"/>`;
+ if(tot)for(const[k,n] of Object.entries(data)){if(!n)continue;const len=C*n/tot;
+  s+=`<circle cx="100" cy="100" r="${r}" fill="none" stroke="${col(k)}" stroke-width="26" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)"><title>${L(k)}: ${n} (${Math.round(100*n/tot)}%)</title></circle>`;off+=len}
+ return s+`<text x="100" y="98" text-anchor="middle" style="font-size:30px;font-weight:700;fill:var(--fg)">${tot}</text><text x="100" y="120" text-anchor="middle">${esc(center)}</text></svg>`}
+const legend=(data)=>`<div class="legend">${Object.entries(data).filter(([,n])=>n).map(([k,n])=>`<span><i style="background:${col(k)}"></i>${L(k)} <b style="color:var(--fg)">${n}</b></span>`).join('')||'<span>Nothing yet</span>'}</div>`;
+function gauge(pct){const r=52,C=Math.PI*r, len=C*(pct||0)/100, c=pct==null?'var(--line)':pct>=75?'var(--ok)':pct>=40?'var(--warn)':'var(--bad)';
+ return `<svg viewBox="0 0 140 84" width="170" role="img" aria-label="Completion ${pct??0}%"><path d="M18 74a52 52 0 0 1 104 0" fill="none" stroke="var(--line2)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M18 74a52 52 0 0 1 104 0" fill="none" stroke="${c}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${len} ${C}"/>
+  <text x="70" y="70" text-anchor="middle" style="font-size:24px;font-weight:700;fill:var(--fg)">${pct==null?'–':pct+'%'}</text></svg>`}
+const dayCols=pd=>Object.entries(pd).map(([d,v])=>({x:nice(d),short:new Date(d+'T00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric'}),v}));
+
+// ---------- manager: overview ----------
+async function dash(){const q={from:R.from,to:R.to,user:PERSON};
+ const [S,list,WC]=await Promise.all([api('dart/stats?'+qs(q)),api('dart/items?'+qs(q)),weekCal()]);
+ const today=TODAY(), c=stCount(list), hot=list.filter(i=>isOpen(i)&&((i.due&&i.due<=today)||i.priority==='high')).slice(0,6);
+ $('#view').innerHTML=`<div class="row" style="margin-bottom:14px"><h2 style="margin:0">Overview</h2><span class="mute small">${esc(rangeText())}${PERSON?' · '+esc(PERSON):' · whole team'}</span><span class="sp"></span><button class="pri" onclick="editItem(0)">${ic('plus')} New task</button></div>
+ ${rangeBar('dash')}${stTiles(c,S.overdue)}
+ <div class="grid2"><div class="card"><h3>${ic('team')} Tasks per employee</h3>${empBars(empStats(list))}</div>
+  <div class="card"><h3>${ic('chart')} Task status</h3><div style="text-align:center">${donut(c,'tasks')}</div>${legend(c)}</div></div>
+ ${WC}
+ <div class="card"><div class="row" style="margin-bottom:10px"><h3 style="margin:0">${ic('alert')} Needs attention</h3><span class="sp"></span><button class="sm" onclick="show('board')">All tasks →</button></div>
+  ${hot.map(i=>trow(i,1)).join('')||'<div class="empty">All clear: nothing overdue or high priority.</div>'}</div>`}
+// ---------- manager: team tasks (workload per person + board) ----------
+async function board(){if(BOARDMODE==='people')return byPerson();if(BOARDMODE==='table')return taskTable();const today=TODAY(), from=iso(addDays(new Date(),-6));
+ const [all,list]=await Promise.all([api('dart/items?status=open'),api('dart/items?'+qs({from,to:today,user:PERSON,kind:BOARDQ.kind,q:BOARDQ.q}))]);
+ const load=META.people.map(p=>{const a=all.filter(i=>same(i.assignee,p));return {p,open:a.length,prog:a.filter(i=>i.status==='in_progress').length,late:a.filter(isLate).length,today:a.filter(i=>i.due===today).length}});
+ const card=i=>{const late=isLate(i);
+  return `<div class="item" style="--c:${col(i.kind)}" data-id="${i.id}" data-st="${i.status}" onclick="editItem(${i.id})" title="Click to open · right-click for more"><div class="row"><span class="tag" style="--c:${col(i.kind)}">${ICON[i.kind]} ${esc(i.kind)}</span><span class="tid">${tid(i)}</span>${i.priority!=='medium'?`<span class="small pri-${i.priority}">${L(i.priority)}</span>`:''}<span class="sp"></span>
+   ${i.status==='pending'?`<button class="sm" onclick="event.stopPropagation();setStatus(${i.id},'in_progress')">${ic('play')} Start</button>`:''}${i.status!=='done'?`<button class="sm" onclick="event.stopPropagation();setStatus(${i.id},'done')">${ic('check')} Complete</button>`:`<button class="sm" title="Open it again" aria-label="Open it again" onclick="event.stopPropagation();setStatus(${i.id},'pending')">${ic('undo')}</button>`}</div>
+   <div class="tt">${esc(i.title)}</div><div class="meta"><span>${ic('user')} ${esc(i.assignee)}</span>${i.customer?`<span>${ic('building')} ${esc(i.customer)}</span>`:''}${i.location?`<span>${ic('visit')} ${esc(i.location)}</span>`:''}
+   ${i.due?`<span class="${late?'late':''}">${ic('cal')} ${nice(i.due)}${late?' · late':''}</span>`:''}${i.started&&i.status!=='done'?`<span>${ic('play')} ${when(i.started)}</span>`:''}${i.status==='done'?`<span>${ic('check')} ${when(i.done)}</span>`:''}</div></div>`};
+ const lane=(title,items)=>`<div class="col"><h3><span>${title}</span><span>${items.length}</span></h3>${items.map(card).join('')||'<div class="empty">Nothing here</div>'}</div>`;
+ $('#view').innerHTML=`${teamHead()}
+  <h3>Workload right now · click a person to see only their tasks</h3>
+  <div class="wl">${load.map(w=>`<button class="${w.p===PERSON?'on':''}" data-p="${esc(w.p)}" onclick="PERSON=PERSON===this.dataset.p?'':this.dataset.p;board()"><span class="avatar">${esc(w.p[0].toUpperCase())}</span><span><b>${esc(w.p)}</b><br>
+   <span class="small mute">${w.open} open · ${w.prog} in progress${w.today?` · ${w.today} today`:''}</span>${w.late?`<br><span class="small late">${w.late} overdue</span>`:''}</span></button>`).join('')}</div>
+  <div class="row" style="margin-bottom:12px"><input id="bq" placeholder="Search tasks, companies, places…" value="${esc(BOARDQ.q)}" style="flex:1;min-width:180px" aria-label="Search">
+   <select id="bk" aria-label="Type"><option value="">All types</option>${META.kinds.map(k=>`<option value="${esc(k)}" ${k===BOARDQ.kind?'selected':''}>${esc(k)}</option>`).join('')}</select>${personPick('board')}</div>
+  <p class="help">Click a card to open it, or <b>right-click</b> it to start, complete, change priority or due date, or give it to someone else. Complete shows the last 7 days.</p>
+  <div class="board">${lane(ic('clock')+' Pending',list.filter(i=>i.status==='pending'))}${lane(ic('progress')+' In-Progress',list.filter(i=>i.status==='in_progress'))}${lane(ic('check')+' Complete',byDone(list.filter(i=>i.status==='done')))}</div>`;
+ let t;$('#bq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{BOARDQ.q=e.target.value;board().then(()=>{const q=$('#bq');q.focus();q.setSelectionRange(99,99)})},300)};
+ $('#bk').onchange=e=>{BOARDQ.kind=e.target.value;board()}}
+
+const teamHead=()=>`<div class="row" style="margin-bottom:16px"><h2 style="margin:0">Team tasks</h2><div class="seg" role="tablist" aria-label="View">
+  <button class="${BOARDMODE==='table'?'on':''}" onclick="BOARDMODE='table';board()">${ic('list')} Table</button><button class="${BOARDMODE==='people'?'on':''}" onclick="BOARDMODE='people';board()">${ic('team')} By employee</button><button class="${BOARDMODE==='board'?'on':''}" onclick="BOARDMODE='board';board()">${ic('board')} Board</button></div>
+  <span class="sp"></span><button class="pri" onclick="editItem(0)">${ic('plus')} Give someone a task</button></div>`;
+// every employee's tasks side by side, with the same "tasks per employee" chart as the Excel tracker
+async function byPerson(){const today=TODAY(), list=await api('dart/items?'+qs({from:iso(addDays(new Date(),-29)),to:today})), P=empStats(list);
+ $('#view').innerHTML=`${teamHead()}
+  <div class="card"><h3>${ic('chart')} Tasks per employee · open now, and completed in the last 30 days</h3>${empBars(P)}</div>
+  <div class="pcards">${P.map(p=>{const open=p.a.filter(isOpen), fin=byDone(p.a.filter(i=>i.status==='done'));
+   return `<div class="card"><div class="phead"><span class="avatar">${esc(initials(p.n))}</span><div style="flex:1;min-width:0"><b>${esc(p.n)}</b><div class="small mute">${p.pend} pending · ${p.prog} in progress${p.late?` · <span class="late">${p.late} overdue</span>`:''}${p.known?'':' · <span class="late">no account yet</span>'}</div></div>
+    <button class="sm" data-p="${esc(p.n)}" onclick="editItem(0,{assignee:this.dataset.p})" title="Give ${esc(p.n)} a task">${ic('plus')} Task</button><button class="sm" data-p="${esc(p.n)}" onclick="PERSON=this.dataset.p;R=preset('month');show('report')" title="Report for ${esc(p.n)}" aria-label="Report for ${esc(p.n)}">${ic('report')}</button></div>
+    ${open.map(i=>trow(i)).join('')||'<div class="empty">Nothing open.</div>'}
+    ${fin.length?`<details><summary class="small mute" style="cursor:pointer;margin-top:6px">${ic('check')} Completed in the last 30 days (${fin.length})</summary><div style="margin-top:8px">${fin.map(i=>trow(i)).join('')}</div></details>`:''}</div>`}).join('')}</div>`}
+// every task in one sheet, same columns as the department's tracker; click a heading to sort
+const TCOLS=[['id','Task ID',i=>`<span class="tid">${tid(i)}</span>`],['created','Date',i=>`<span class="dt">${dmy(new Date(i.created*1000))}</span>`],
+ ['customer','Customer',i=>esc(i.customer)],['kind','Task type',i=>`<span class="dot" style="background:${col(i.kind)}"></span>${esc(i.kind)}`],['assignee','Employee',i=>esc(i.assignee)],
+ ['priority','Priority',i=>`<span class="pri-${i.priority}">${L(i.priority)}</span>`],['due','Due date',i=>i.due?`<span class="dt ${isLate(i)?'late':''}" title="${isLate(i)?'Overdue':''}">${dmy(new Date(i.due+'T00:00'))}</span>`:''],
+ ['status','Status',i=>`<span class="st st-${i.status}">${L(i.status)}</span>`],['title','Remarks',i=>esc(i.title)]];
+async function taskTable(){const today=TODAY();
+ const list=await api('dart/items?'+qs({user:PERSON,kind:BOARDQ.kind,q:BOARDQ.q,status:BOARDQ.status}));   // every task, like the Excel sheet
+ const rank={priority:{high:0,medium:1,low:2},status:{pending:0,in_progress:1,done:2}};
+ const v=i=>rank[SORT.k]?rank[SORT.k][i[SORT.k]]:['id','created'].includes(SORT.k)?i[SORT.k]:String(i[SORT.k]??'').toLowerCase();
+ list.sort((a,b)=>{const x=v(a), y=v(b), ex=x===''||x==null, ey=y===''||y==null;
+  if(ex!==ey)return ex?1:-1;                                   // blanks (no due date, no customer) always at the bottom
+  return (x<y?-1:x>y?1:0)*SORT.d||b.id-a.id});
+ $('#view').innerHTML=`${teamHead()}
+  <div class="row" style="margin-bottom:10px"><input id="bq" placeholder="Search: task ID, customer, remarks…" value="${esc(BOARDQ.q)}" style="flex:1;min-width:200px" aria-label="Search">
+   <select id="bs" aria-label="Status"><option value="">All statuses</option><option value="open" ${BOARDQ.status==='open'?'selected':''}>Open (not complete)</option>${META.statuses.map(k=>`<option value="${k}" ${k===BOARDQ.status?'selected':''}>${L(k)}</option>`).join('')}</select>
+   <select id="bk" aria-label="Task type"><option value="">All types</option>${META.kinds.map(k=>`<option value="${esc(k)}" ${k===BOARDQ.kind?'selected':''}>${esc(k)}</option>`).join('')}</select>${personPick('board')}</div>
+  <div class="xlwrap"><table class="xl"><thead><tr>${TCOLS.map(([k,h])=>`<th class="sort" onclick="SORT={k:'${k}',d:SORT.k==='${k}'?-SORT.d:1};board()" aria-sort="${SORT.k===k?(SORT.d>0?'ascending':'descending'):'none'}">${h}${SORT.k===k?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead>
+  <tbody>${list.map(i=>`<tr data-id="${i.id}" data-st="${i.status}" onclick="editItem(${i.id})">${TCOLS.map(c=>`<td>${c[2](i)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${TCOLS.length}" class="empty">No tasks match.</td></tr>`}</tbody></table></div>
+  <p class="mute small" style="margin-top:8px">${list.length} task${list.length===1?'':'s'}. Click a heading to sort, a row to open it, right-click a row for more.</p>`;
+ let t;$('#bq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{BOARDQ.q=e.target.value;board().then(()=>{const q=$('#bq');q.focus();q.setSelectionRange(99,99)})},300)};
+ $('#bk').onchange=e=>{BOARDQ.kind=e.target.value;board()};$('#bs').onchange=e=>{BOARDQ.status=e.target.value;board()}}
+
+// ---------- employee: my day ----------
+async function myday(){const t=new Date(), today=iso(t), mon=mondayOf(t);
+ const [S,W,open,WC]=await Promise.all([api('dart/stats'),api('dart/stats?'+qs({from:iso(mon),to:iso(addDays(mon,6))})),api('dart/items?status=open'),weekCal()]);
+ const late=open.filter(isLate), now=open.filter(i=>i.due===today||i.status==='in_progress').filter(i=>!isLate(i)), K=S.by_kind;
+ const h=t.getHours(), hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+ $('#view').innerHTML=`<div class="card"><p class="hello">${hi}, ${esc(ME.user)}</p><div class="mute">${t.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} ·
+   ${now.length+late.length?`you have <b style="color:var(--fg)">${now.length}</b> thing${now.length===1?'':'s'} for today${late.length?` and <b class="late">${late.length} overdue</b>`:''}.`:'nothing due today. Nice!'}</div></div>
+  ${quickLog()}
+  <div class="grid2"><div class="card"><div class="row"><h3 style="margin:0">To do today</h3><span class="sp"></span><button class="sm" onclick="show('mytasks')">All my tasks →</button></div><div style="margin-top:10px">
+   ${late.length?`<div class="grp late">Overdue <span>${late.length}</span></div>${late.map(i=>trow(i)).join('')}`:''}
+   ${now.map(i=>trow(i)).join('')||(late.length?'':'<div class="empty">Nothing due today. Use the buttons above to log your work as you go.</div>')}</div></div>
+   <div class="card"><h3>My tasks now</h3><div class="kpis mini">${kpi(S.open-S.in_progress,'To do',STC.pending,'',ic('clock'))}${kpi(S.in_progress,'In-Progress',STC.in_progress,'',ic('progress'))}${kpi(S.overdue,'Overdue','#c00000','',ic('alert'))}${kpi(S.done,'Completed today',STC.done,'',ic('check'))}</div></div></div>
+  ${WC}
+  <div class="card"><h3>My week</h3>${W.done?stackedBars(dayCols(W.per_day),Object.keys(W.by_kind),'My week'):'<div class="empty">Nothing completed this week yet.</div>'}${legend(W.by_kind)}</div>`}
+
+// ---------- employee: my tasks ----------
+async function mytasks(){const t=new Date(), today=iso(t), tom=iso(addDays(t,1)), wk=iso(addDays(t,7));
+ const list=await api('dart/items?'+qs({from:iso(addDays(t,-6)),to:today,q:BOARDQ.q}));
+ const open=list.filter(isOpen), done=byDone(list.filter(i=>i.status==='done'));
+ const groups=[[ic('alert')+' Overdue',i=>i.due&&i.due<today],[ic('flag')+' Today',i=>i.due===today],['Tomorrow',i=>i.due===tom],['This week',i=>i.due>tom&&i.due<=wk],['Later',i=>i.due>wk],['No due date',i=>!i.due]];
+ const used=new Set();
+ const html=groups.map(([g,f])=>{const a=open.filter(i=>!used.has(i.id)&&f(i));a.forEach(i=>used.add(i.id));
+  return a.length?`<div class="grp${g.includes('Overdue')?' late':''}">${g} <span>${a.length}</span></div>${a.map(i=>trow(i)).join('')}`:''}).join('');
+ $('#view').innerHTML=`<div class="row" style="margin-bottom:6px"><h2 style="margin:0">My tasks</h2><span class="pill">${open.length} to do</span><span class="sp"></span>
+   <input id="bq" placeholder="Search my tasks…" value="${esc(BOARDQ.q)}" style="width:220px" aria-label="Search"><button class="pri" onclick="editItem(0)">${ic('plus')} Add a task</button></div>
+  <p class="help">Everything you have to do, including tasks your manager gave you. Press <b>Start</b> when you begin and tick the box when it's complete: both times are saved. Due dates come from your manager. <b>Right-click</b> a task for more.</p>
+  <div class="card">${html||'<div class="empty">Nothing to do. Add a task, or log your work from My day.</div>'}</div>
+  <details class="card"${done.length?'':' hidden'}><summary style="cursor:pointer;font-weight:600">${ic('check')} Completed in the last 7 days (${done.length})</summary><div style="margin-top:10px">${done.map(i=>trow(i)).join('')}</div></details>`;
+ let tm;$('#bq').oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{BOARDQ.q=e.target.value;mytasks().then(()=>{const q=$('#bq');q.focus();q.setSelectionRange(99,99)})},300)}}
+
+// ---------- calendar (everyone; managers see the whole team or one person) ----------
+const initials=n=>String(n).split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
+function groupDays(list){const by={};   // open work on its deadline, completed work on the day it was completed
+ for(const i of list){const d=i.status==='done'?iso(new Date(i.done*1000)):isOpen(i)?i.due:'';if(d)(by[d]=by[d]||[]).push(i)}
+ const rank=i=>i.status==='done'?9:isLate(i)?0:({high:1,medium:2,low:3}[i.priority]||4);
+ for(const d in by)by[d].sort((x,y)=>rank(x)-rank(y));return by}
+const evTip=i=>[i.status==='done'?`Completed ${when(i.done)}`:`Deadline ${nice(i.due)}${isLate(i)?' (LATE)':''}`,`${tid(i)} · ${i.kind}: ${i.title}`,
+ [MGR?'Who: '+i.assignee:'',i.customer?'Company: '+i.customer:'',i.location?'Place: '+i.location:''].filter(Boolean).join(' · '),`${L(i.priority)} priority · ${L(i.status)}`].filter(Boolean).join('\n');
+const ev=i=>`<div class="ev${i.status==='done'?' fin':''}${isLate(i)?' evlate':''}" style="--c:${col(i.kind)}" data-id="${i.id}" data-st="${i.status}" onclick="event.stopPropagation();editItem(${i.id})" title="${esc(evTip(i))}">${i.status==='done'?ic('check'):''}${MGR&&!PERSON?`<b>${esc(initials(i.assignee))}</b>`:''}${i.priority==='high'?ic('alert','hot'):''}${esc(i.title)}${i.customer?' · '+esc(i.customer):''}</div>`;
+function calGrid(start,weeks,by,month){const today=TODAY();let cells='';
+ for(let n=0;n<weeks*7;n++){const dt=addDays(start,n), d=iso(dt), a=by[d]||[], due=a.filter(isOpen).length, fin=a.length-due;
+  cells+=`<div class="${month!=null&&dt.getMonth()!==month?'out':''} ${d===today?'today':''} ${d===SELDAY?'sel':''}" data-day="${d}" onclick="pickDay('${d}')" title="Click to see the day · right-click to plan work">
+   <div class="dh"><span class="dnum">${dt.getDate()}${month==null&&(n===0||dt.getDate()===1)?' '+dt.toLocaleDateString(undefined,{month:'short'}):''}</span>${due||fin?`<span class="cnt">${due?`<b class="${a.some(isLate)?'late':''}">${due} due</b>`:''}${due&&fin?' · ':''}${fin?`${fin} done`:''}</span>`:''}</div>
+   ${a.slice(0,4).map(ev).join('')}${a.length>4?`<div class="more">+${a.length-4} more</div>`:''}</div>`}
+ return `<div class="cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(w=>`<div class="wd">${w}</div>`).join('')}${cells}</div>
+  <div class="legend" style="margin-top:8px"><span><i style="background:var(--acc)"></i>Coloured = deadline, still open</span><span>${ic('check')} Grey = completed that day</span><span>${ic('alert')} High priority</span><span><i style="box-shadow:inset 0 0 0 2px var(--bad)"></i>Overdue</span>${MGR&&!PERSON?'<span><b>AB</b> = who it belongs to</span>':''}<span>Hover a task for details</span></div>`}
+let SCROLLDAY=false;
+function pickDay(d){SELDAY=d;CAL=new Date(d+'T00:00');SCROLLDAY=true;show('cal')}
+async function weekCal(){const mon=mondayOf(new Date()), list=await api('dart/items?'+qs({from:iso(mon),to:iso(addDays(mon,13)),user:PERSON}));
+ return `<div class="card"><div class="row" style="margin-bottom:10px"><h3 style="margin:0">${ic('cal')} ${MGR?(PERSON?esc(PERSON)+"'s":'Team')+' deadlines':'My deadlines'} · this week and next</h3><span class="sp"></span><button class="sm" onclick="show('cal')">Full calendar →</button></div>${calGrid(mon,2,groupDays(list))}</div>`}
+async function cal(){const y=CAL.getFullYear(), m=CAL.getMonth(), first=new Date(y,m,1), start=mondayOf(first), today=TODAY();
+ const weeks=Math.ceil(((first.getDay()+6)%7+new Date(y,m+1,0).getDate())/7), end=addDays(start,weeks*7-1);
+ const list=await api('dart/items?'+qs({from:iso(start),to:iso(end),user:PERSON})), by=groupDays(list);
+ const sel=SELDAY?by[SELDAY]||[]:[], sDue=sel.filter(isOpen), sFin=byDone(sel.filter(i=>i.status==='done'));
+ const monthDue=list.filter(i=>isOpen(i)&&i.due>=iso(first)&&i.due<=iso(new Date(y,m+1,0)));
+ $('#view').innerHTML=`<div class="row" style="margin-bottom:10px"><h2 style="margin:0;min-width:170px">${MGR?(PERSON?esc(PERSON)+' · ':'Everyone · '):''}${first.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h2>
+   <button onclick="CAL=new Date(${y},${m-1},1);cal()" aria-label="Previous month">‹</button><button onclick="CAL=new Date();SELDAY='${today}';cal()">Today</button><button onclick="CAL=new Date(${y},${m+1},1);cal()" aria-label="Next month">›</button>
+   <span class="mute small">${monthDue.length} open deadline${monthDue.length===1?'':'s'} this month${monthDue.filter(isLate).length?` · <span class="late">${monthDue.filter(isLate).length} overdue</span>`:''}</span>
+   <span class="sp"></span><button class="pri" onclick="editItem(0${MGR?`,{due:'${SELDAY||today}'}`:''})">${ic('plus')} New task</button></div>
+  ${MGR?`<div style="margin-bottom:12px">${personChips('cal')}</div>`:''}
+  ${calGrid(start,weeks,by,m)}
+  <div id="daypanel" style="margin-top:16px">${SELDAY?`<div class="card"><div class="row"><h2 style="margin:0">${nice(SELDAY)}</h2><span class="sp"></span>${MGR?`<button class="sm" onclick="editItem(0,{due:'${SELDAY}'})">${ic('plus')} Add a task due this day</button>`:''}<button class="sm" onclick="SELDAY=null;cal()" aria-label="Close">${ic('x')}</button></div>
+   <div class="grp">${ic('clock')} Deadlines <span>${sDue.length}</span></div>${sDue.map(i=>trow(i,MGR)).join('')||'<div class="empty">No deadlines this day.</div>'}
+   <div class="grp">${ic('check')} Completed <span>${sFin.length}</span></div>${sFin.map(i=>trow(i,MGR)).join('')||'<div class="empty">Nothing completed this day.</div>'}</div>`
+   :`<p class="mute small">Click a day to see its deadlines and completed work.${MGR?' Right-click a day to plan work for it.':''}</p>`}</div>`;
+ if(SCROLLDAY){SCROLLDAY=false;$('#daypanel').scrollIntoView({behavior:'smooth',block:'start'})}}
+
+// ---------- report (Save as PDF prints this page; the Excel report comes from the server with real Excel charts) ----------
+async function report(){const q={from:R.from,to:R.to,user:PERSON};
+ const [S,list]=await Promise.all([api('dart/stats?'+qs(q)),api('dart/items?'+qs(q))]);
+ const done=byDone(list.filter(i=>i.status==='done')), open=list.filter(isOpen), today=TODAY(), c=stCount(list), whole=MGR&&!PERSON;
+ const kinds=[...new Set(list.map(i=>i.kind))].map(k=>({k,open:open.filter(i=>i.kind===k).length,done:done.filter(i=>i.kind===k).length})).sort((a,b)=>(b.open+b.done)-(a.open+a.done));
+ const kmax=Math.max(1,...kinds.map(x=>x.open+x.done));
+ const typeBars=kinds.map(x=>`<div class="pbar"><b title="${esc(x.k)}"><span class="dot" style="background:${col(x.k)}"></span>${esc(x.k)}</b><div class="t"><i style="width:${100*x.open/kmax}%;background:${STC.pending}"></i><i style="width:${100*x.done/kmax}%;background:${STC.done}"></i></div><span class="small num">${x.open} open · ${x.done} complete</span></div>`).join('')||'<div class="empty">No tasks in this period.</div>';
+ const pr={high:0,medium:1,low:2};
+ const sheet=(a,showDone)=>a.length?`<div class="xlwrap"><table class="xl sortable"><thead><tr>${['Task ID','Customer','Task type','Assigned employee','Priority','Started',showDone?'Completed':'Due date','Remarks'].map(h=>`<th class="sort">${h}</th>`).join('')}</tr></thead><tbody>
+  ${a.map(i=>`<tr data-id="${i.id}" data-st="${i.status}" onclick="editItem(${i.id})"><td class="tid" data-v="${i.id}">${tid(i)}</td><td>${esc(i.customer)}</td><td>${esc(i.kind)}</td><td>${esc(i.assignee)}</td><td class="pri-${i.priority}" data-v="${pr[i.priority]}">${L(i.priority)}</td><td class="small dt" data-v="${i.started||''}">${when(i.started)}</td><td class="dt ${!showDone&&isLate(i)?'late':''}" data-v="${showDone?i.done||'':i.due}">${showDone?when(i.done):nice(i.due)}</td><td>${esc(i.title)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">None</div>';
+ const who=PERSON||(MGR?'Whole team':ME.user), ps=['today','yesterday','week','d7','month','d30'];
+ const buttons=`<button class="pri" onclick="window.print()">${ic('print')} Save as PDF</button><button onclick="download('/api/dart/report.xlsx?'+qs({from:R.from,to:R.to,user:PERSON}))">${ic('download')} Excel report</button>`;
+ $('#view').innerHTML=(MGR?`<div class="card noprint"><h2>${ic('report')} Make a report</h2><div class="picker">
+   <span>Report for</span>${personChips('report',ic('building')+' Whole team')}
+   <span>Period</span><div class="row chips">${ps.map(p=>`<button class="${R.p===p?'on':''}" onclick="R=preset('${p}');report()">${preset(p).label}</button>`).join('')}
+    <input type="date" id="rf" value="${R.from}" aria-label="From"><span class="mute">→</span><input type="date" id="rt" value="${R.to}" aria-label="To"><button onclick="R={p:'',from:$('#rf').value,to:$('#rt').value};report()">Show</button></div></div>
+   <div class="row" style="margin-top:14px"><span class="mute small">The report below updates as you choose. The Excel report has a summary sheet with charts and the full task list.</span><span class="sp"></span>${buttons}</div></div>`
+  :`${rangeBar('report')}<div class="row noprint" style="margin-bottom:14px"><span class="sp"></span>${buttons}</div>`)+`
+ <div class="rephead"><img src="/logo.svg" alt=""><div><h1>${esc(META.org)} · Task report</h1><div class="mute">${esc(rangeText())} · ${esc(who)} · made ${new Date().toLocaleString()} by ${esc(ME.user)}</div></div></div>
+ ${stTiles(c,S.overdue)}
+ <div class="grid2"><div class="card"><h3>${ic(whole?'team':'chart')} ${whole?'Tasks per employee':'Tasks by type'}</h3>${whole?empBars(empStats(list)):typeBars+`<div class="legend"><span><i style="background:${STC.pending}"></i>Open</span><span><i style="background:${STC.done}"></i>Complete</span></div>`}</div>
+  <div class="card"><h3>${ic('chart')} Task status</h3><div style="text-align:center">${donut(c,'tasks')}</div>${legend(c)}</div></div>
+ ${whole?`<div class="card"><h3>${ic('list')} Tasks by type</h3>${typeBars}<div class="legend"><span><i style="background:${STC.pending}"></i>Open</span><span><i style="background:${STC.done}"></i>Complete</span></div></div>
+  <div class="card"><h3>${ic('team')} By employee</h3><div class="xlwrap"><table class="xl sortable"><thead><tr>${['Employee','Pending','In-Progress','Complete','Overdue','Total'].map(h=>`<th class="sort">${h}</th>`).join('')}</tr></thead><tbody>
+   ${empStats(list).map(p=>`<tr><td><a href="#" data-p="${esc(p.n)}" onclick="PERSON=this.dataset.p;report();scrollTo(0,0);return false" title="Report for ${esc(p.n)}">${esc(p.n)}</a></td><td class="num">${p.pend}</td><td class="num">${p.prog}</td><td class="num">${p.done}</td><td class="num ${p.late?'late':''}">${p.late}</td><td class="num"><b>${p.a.length}</b></td></tr>`).join('')}</tbody></table></div></div>`:''}
+ <div class="card"><h3>${ic('check')} Complete (${done.length})</h3>${sheet(done,1)}</div>
+ <div class="card"><h3>${ic('clock')} Still open (${open.length})</h3>${sheet(open,0)}</div>`;
+ sortable()}
+// any table.sortable: click a heading to sort by that column (cells may carry data-v for the true value), blanks always last
+function sortable(){document.querySelectorAll('table.sortable').forEach(t=>t.querySelectorAll('th').forEach((th,n)=>th.onclick=()=>{
+ const d=th.dataset.d==='1'?-1:1, body=t.tBodies[0], val=tr=>{const c=tr.children[n];return c?(c.dataset.v??c.textContent.trim()):''};
+ t.querySelectorAll('th').forEach(h=>{h.dataset.d='';h.textContent=h.textContent.replace(/ [▲▼]$/,'')});th.dataset.d=d;th.textContent+=d>0?' ▲':' ▼';
+ [...body.rows].sort((a,b)=>{const x=val(a),y=val(b);if(!x!==!y)return x?-1:1;const nx=+x,ny=+y;return (!isNaN(nx)&&!isNaN(ny)?nx-ny:x.localeCompare(y))*d}).forEach(row=>body.appendChild(row))}))}
+
+// ---------- team (managers) ----------
+async function team(){const us=await api('users');
+ $('#view').innerHTML=`<div class="card"><div class="row"><h2 style="margin:0">Team</h2><span class="sp"></span><button class="pri" onclick="addPerson()">${ic('plus')} Add person</button></div>
+  <p class="help" style="margin-top:10px"><b>Managers</b> see everyone's work, give tasks to anyone and manage the team. <b>Employees</b> see and log their own work, and tasks given to them. Share this address with your team: <b>${esc(location.origin)}</b>. Use the exact name from imported Excel sheets so people see the tasks that were already theirs.</p>
+  <div style="overflow-x:auto"><table><tr><th>Name</th><th>Role</th><th>Since</th><th></th></tr>${us.map(u=>{const me=u.name.toLowerCase()===ME.user.toLowerCase();return `<tr><td><b>${esc(u.name)}</b>${me?' <span class="mute">(you)</span>':''}</td>
+   <td><select data-n="${esc(u.name)}" onchange="setRole(this)" ${me?'disabled':''} aria-label="Role"><option value="employee" ${u.role==='employee'?'selected':''}>Employee</option><option value="manager" ${u.role==='manager'?'selected':''}>Manager</option></select></td>
+   <td class="mute">${new Date(u.created*1000).toLocaleDateString()}</td><td style="text-align:right;white-space:nowrap"><button class="sm" data-n="${esc(u.name)}" onclick="PERSON=this.dataset.n;R=preset('week');show('report')">${ic('report')} Report</button> <button class="sm" data-n="${esc(u.name)}" onclick="resetPw(this.dataset.n)">Reset password</button> <button class="sm del" data-n="${esc(u.name)}" onclick="removePerson(this.dataset.n)" ${me?'disabled':''}>Remove</button></td></tr>`}).join('')}</table></div></div>`}
+async function addPerson(){const v=await ask('Add a person',[{k:'name',label:'Name (they sign in with it)',wide:1},{k:'password',label:'Starting password (8+ characters)',type:'password'},{k:'role',label:'Role',value:'employee',options:[['employee','Employee'],['manager','Manager']]}]);
+ if(v)run(async()=>{await api('users',v);META=await api('dart/meta');toast(`${v.name} added`,1);team()})()}
+async function resetPw(n){const v=await ask('New password for '+n,[{k:'password',label:'New password (8+ characters)',type:'password',wide:1}]);
+ if(v)run(async()=>{const r=(await api('users')).find(u=>u.name===n);await api('users',{name:n,password:v.password,role:r.role});toast('Password changed',1)})()}
+const setRole=run(async s=>{await api('users',{name:s.dataset.n,role:s.value});toast('Role changed',1)});
+const removePerson=run(async n=>{if(!confirm(`Remove ${n}? Their past work stays in the reports.`))return;await api(`users/${encodeURIComponent(n)}/delete`,{});META=await api('dart/meta');if(PERSON===n)PERSON='';team()});
+
+// ---------- settings (managers): task types, Excel import, update, about ----------
+let TYPES=null;
+let COS=[], PLS=[];
+async function settings(){const [ty,cos,pls]=await Promise.all([api('dart/types'),api('dart/companies'),api('dart/places')]);TYPES=ty.map(n=>({name:n,was:n}));COS=cos;PLS=pls;
+ const btns=(kind,n)=>`<td style="white-space:nowrap;text-align:right"><button class="sm" data-n="${esc(n)}" onclick="${kind==='companies'?'editCompany':'editPlace'}(this.dataset.n)" aria-label="Edit ${esc(n)}">${ic('edit')}</button> <button class="sm del" data-n="${esc(n)}" onclick="delSaved('${kind}',this.dataset.n)" aria-label="Remove ${esc(n)}">${ic('trash')}</button></td>`;
+ $('#view').innerHTML=`<h2>Settings</h2><div class="setg">
+  <div class="card"><h3>${ic('building')} Team name</h3><p class="help">Shown at the top of the app and on every report. Use your department or company name.</p>
+   <div class="row"><input id="orgn" value="${esc(META.org)}" style="flex:1" aria-label="Team or department name"><button class="pri" onclick="saveOrg()">Save</button></div></div>
+  <div class="card"><h3>${ic('list')} Task types</h3><p class="help">The types everyone picks from. Anyone can also add one from the task form with <b>+ New type…</b>. Renaming one renames it on every task; removing one keeps it on tasks that already have it.</p><div id="tlist"></div>
+   <div class="row" style="margin-top:12px"><button onclick="TYPES.push({name:'',was:null});drawTypes(1)">${ic('plus')} Add a type</button><span class="sp"></span><button class="pri" onclick="saveTypes()">Save task types</button></div></div>
+  <div class="card"><div class="row" style="margin-bottom:12px"><h3 style="margin:0">${ic('building')} Saved customers (${COS.length})</h3><span class="sp"></span><button class="sm" onclick="editCompany()">${ic('plus')} Add a customer</button></div>
+   <p class="help">Your customers and companies. Everyone picks from this list when adding a task, so names are always spelled the same; picking one fills in its usual location. A new name typed on a task is saved here automatically.</p>
+   <div class="xlwrap" style="max-height:340px"><table class="xl"><thead><tr><th>Customer</th><th>Contact</th><th>Phone</th><th>Location</th><th>Tasks</th><th></th></tr></thead><tbody>
+   ${COS.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.contact)}</td><td>${esc(c.phone)}</td><td>${esc(c.location)}</td><td class="num">${c.tasks}</td>${btns('companies',c.name)}</tr>`).join('')||'<tr><td colspan="6" class="empty">None yet</td></tr>'}</tbody></table></div></div>
+  <div class="card"><div class="row" style="margin-bottom:12px"><h3 style="margin:0">${ic('visit')} Saved places (${PLS.length})</h3><span class="sp"></span><button class="sm" onclick="editPlace()">${ic('plus')} Add a place</button></div>
+   <p class="help">Sites, branches and rooms. Renaming one renames it on every task.</p>
+   <div class="xlwrap" style="max-height:340px"><table class="xl"><thead><tr><th>Place</th><th>Tasks</th><th></th></tr></thead><tbody>
+   ${PLS.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${p.tasks}</td>${btns('places',p.name)}</tr>`).join('')||'<tr><td colspan="3" class="empty">None yet</td></tr>'}</tbody></table></div></div>
+  <div class="card"><h3>${ic('upload')} Import from Excel</h3><p class="help">Pick an <b>.xlsx</b> task tracker (Task ID, Date, Customer Name, Task Type, Assigned Employee, Priority, Due Date, Status, Remarks).
+   You'll see what will be added before anything changes. Tasks already in OhMyTask are skipped, so importing the same sheet twice is safe.</p>
+   <input type="file" id="xf" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Excel file"><div id="xprev" style="margin-top:12px"></div></div>
+  <div class="card"><h3>${ic('download')} Update OhMyTask</h3><p>This server runs version <b class="num">${esc(ME.version)}</b>.</p>
+   <p class="help">Pick the new <b>OhMyTask.exe</b> and click <b>Upload and restart</b>. It's back in a few seconds with every task, person and setting kept.</p>
+   ${ME.frozen?'':'<p class="mute small">This copy runs from source (python dart.py), so uploads are refused here: replace the files by hand.</p>'}
+   <div class="row"><input type="file" id="upf" accept=".exe" style="flex:1" aria-label="OhMyTask.exe"><button class="pri" id="upgo" disabled>Upload and restart</button></div><div id="upmsg" class="small" style="margin-top:8px"></div></div>
+  <div class="card"><h3>${ic('info')} About</h3>${aboutHtml()}</div></div>`;
+ drawTypes();
+ $('#xf').onchange=run(()=>importXlsx(true));
+ $('#upf').onchange=()=>$('#upgo').disabled=!$('#upf').files[0];
+ $('#upgo').onclick=run(uploadUpdate)}
+const saveOrg=run(async()=>{await api('dart/settings',{org:$('#orgn').value});META=await api('dart/meta');$('#orgname').textContent=META.org;drawFoot();toast('Team name saved',1)});
+// fetch first, so a problem shows as a message instead of leaving the app window on an error page
+const download=run(async url=>{const r=await fetch(url);if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'download failed ('+r.status+')')}
+ const name=((r.headers.get('Content-Disposition')||'').match(/filename="([^"]+)"/)||[])[1]||'OhMyTask report.xlsx', a=document.createElement('a');
+ a.href=URL.createObjectURL(await r.blob());a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)});
+function drawFoot(){const f=$('#foot');f.hidden=false;f.innerHTML=`<span class="num">OhMyTask v${esc(ME.version)}</span> · ${esc(META.org)} · created by Sameer Alhindi &amp; Mohammad Wahaj · <a href="#" onclick="about();return false">About</a> · tip: right-click any task`}
+async function editCompany(n){const c=COS.find(x=>x.name===n)||{};
+ const v=await ask(n?'Edit '+n:'Add a customer',[{k:'name',label:'Customer / company name',value:c.name||'',wide:1},{k:'contact',label:'Contact person',value:c.contact||''},{k:'phone',label:'Phone',value:c.phone||''},
+  {k:'email',label:'Email',value:c.email||''},{k:'location',label:'Usual location',value:c.location||'',ph:'Type to search saved places'}],'',{location:PLS.map(p=>p.name)});
+ if(v)run(async()=>{await api('dart/companies',{...v,was:n||''});toast('Saved',1);settings()})()}
+async function editPlace(n){const v=await ask(n?'Rename '+n:'Add a place',[{k:'name',label:'Place',value:n||'',wide:1}]);
+ if(v)run(async()=>{await api('dart/places',{name:v.name,was:n||''});toast('Saved',1);settings()})()}
+const delSaved=run(async(kind,n)=>{if(!confirm(`Remove ${n} from the saved list? Tasks that already use it keep the name.`))return;await api(`dart/${kind}/delete`,{name:n});settings()});
+function drawTypes(focusLast){$('#tlist').innerHTML=TYPES.map((t,n)=>`<div class="tl"><span class="swatch" style="background:${PAL[n%PAL.length]}"></span><span style="color:${PAL[n%PAL.length]};display:grid">${kicon(t.name)}</span>
+  <input value="${esc(t.name)}" data-n="${n}" oninput="TYPES[this.dataset.n].name=this.value" placeholder="Type name" aria-label="Task type ${n+1}">
+  <button class="sm" onclick="moveType(${n},-1)" ${n?'':'disabled'} aria-label="Move up">${ic('up')}</button><button class="sm" onclick="moveType(${n},1)" ${n<TYPES.length-1?'':'disabled'} aria-label="Move down">${ic('down')}</button>
+  <button class="sm del" onclick="TYPES.splice(${n},1);drawTypes()" ${TYPES.length>1?'':'disabled'} aria-label="Remove">${ic('trash')}</button></div>`).join('');
+ if(focusLast)[...document.querySelectorAll('#tlist input')].pop().focus()}
+function moveType(n,d){[TYPES[n],TYPES[n+d]]=[TYPES[n+d],TYPES[n]];drawTypes()}
+const saveTypes=run(async()=>{await api('dart/types',{types:TYPES});META=await api('dart/meta');toast('Task types saved',1);settings()});
+async function importXlsx(dry){const f=$('#xf').files[0];if(!f)return;const box=$('#xprev');box.innerHTML='<div class="mute small">Reading the sheet…</div>';
+ const r=await fetch('/api/dart/import?dry='+(dry?1:0),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f}), j=await r.json().catch(()=>({error:r.statusText}));
+ if(!r.ok){box.innerHTML='';throw new Error(j.error||r.status)}
+ if(!dry){toast(`${j.add} tasks imported`,1);META=await api('dart/meta');$('#xf').value='';box.innerHTML=`<p class="help">${ic('check')} Imported <b>${j.add}</b> tasks.</p>`;return}
+ box.innerHTML=`<p><b class="num">${j.add}</b> task${j.add===1?'':'s'} will be added${j.duplicates?` · <b class="num">${j.duplicates}</b> already in OhMyTask (skipped)`:''}.</p>
+  ${j.new_types.length?`<p class="small">New task types that will be added: <b>${j.new_types.map(esc).join(', ')}</b></p>`:''}
+  ${j.unknown_people.length?`<p class="small"><span class="late">No account yet:</span> <b>${j.unknown_people.map(esc).join(', ')}</b>. Their tasks import anyway; add them in <b>Team</b> with exactly the same name so they see them.</p>`:''}
+  ${j.skipped.length?`<details class="small"><summary class="mute" style="cursor:pointer">${j.skipped.length} row${j.skipped.length===1?'':'s'} skipped</summary>${j.skipped.map(esc).join('<br>')}</details>`:''}
+  ${j.sample.length?`<div style="overflow-x:auto;margin-top:8px"><table class="small"><tr><th>Type</th><th>Customer</th><th>Employee</th><th>Status</th><th>Due</th><th>Remarks</th></tr>${j.sample.map(t=>`<tr><td>${esc(t.kind)}</td><td>${esc(t.customer)}</td><td>${esc(t.assignee)}</td><td>${L(t.status)}</td><td>${t.due?nice(t.due):''}</td><td>${esc(t.title)}</td></tr>`).join('')}</table>${j.add>j.sample.length?`<div class="mute small">…and ${j.add-j.sample.length} more</div>`:''}</div>`:''}
+  <div class="row" style="margin-top:12px"><span class="sp"></span><button onclick="$('#xf').value='';$('#xprev').innerHTML=''">Cancel</button><button class="pri" ${j.add?'':'disabled'} onclick="run(()=>importXlsx(false))()">${ic('upload')} Import ${j.add} task${j.add===1?'':'s'}</button></div>`}
+async function uploadUpdate(){const f=$('#upf').files[0], m=$('#upmsg'), was=ME.version;if(!f||!confirm(`Install ${f.name} and restart OhMyTask?`))return;
+ $('#upgo').disabled=true;m.textContent='Uploading…';
+ const r=await fetch('/api/update/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f}), j=await r.json().catch(()=>({}));
+ if(!r.ok){$('#upgo').disabled=false;m.textContent='';throw new Error(j.error||r.status)}
+ m.textContent='Installed. Restarting…';
+ for(let i=0;i<60;i++){await new Promise(z=>setTimeout(z,1000));try{const v=(await (await fetch('/api/version',{cache:'no-store'})).json()).version;if(v&&v!==was){m.textContent='Now running '+v+'.';setTimeout(()=>location.reload(),1200);return}}catch(e){}}
+ m.textContent='Still restarting. Reload the page in a minute.'}
+const aboutHtml=()=>`<div class="row" style="gap:14px;align-items:center"><img src="/logo.svg" alt="" style="width:56px;height:56px;border-radius:14px"><div><b style="font-size:18px">OhMyTask</b><br><span class="num">version ${esc(ME.version)}</span></div></div>
+ <p>Task tracking for any team: tasks, deadlines, calendar, reports and Excel import, for managers and employees.</p>
+ <p class="mute small">Created by Sameer Alhindi &amp; Mohammad Wahaj. Everything is stored in <span class="num">ohmytask.db</span> next to the program; back up that one file.</p>`;
+function about(){const d=$('#dlg');d.onclose=null;$('#dlgf').innerHTML=`<h2>About</h2>${aboutHtml()}<div class="row" style="margin-top:14px"><span class="sp"></span><button class="pri" value="ok">Close</button></div>`;d.showModal()}
+
+run(start)();
+</script></body></html>

@@ -1,0 +1,15 @@
+# data made at runtime: never publish these
+*.db
+*.db-shm
+*.db-wal
+.ohmytask-key
+backup-before-*/
+# build output
+build/
+dist/
+release/
+handover/
+*.spec
+*.exe
+*.log
+__pycache__/

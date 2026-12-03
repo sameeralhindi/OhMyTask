@@ -1,0 +1,37 @@
+OhMyTask - task tracker for your team
+=====================================
+
+FIRST TIME (on the PC that will run OhMyTask, ideally one that stays on)
+1. Make a folder that will stay, for example C:\OhMyTask, and put OhMyTask.exe in it.
+   Don't run it from inside a zip or from Downloads: your data is saved next to the exe.
+2. Double-click OhMyTask.exe. A window opens and a small icon appears in the tray (bottom right, by the clock).
+3. Create the MANAGER account (your name and a password of 8+ characters).
+4. Settings > Team name: type your department's name.
+5. Team > Add person: add each employee with a starting password. Use the same names as in
+   your Excel sheet if you are going to import it.
+6. Optional: Settings > Import from Excel to bring in an existing task tracker.
+   You see a preview first; nothing changes until you click Import.
+
+EMPLOYEES ON OTHER PCs
+- They open a browser and go to:  http://<name-of-this-PC>:8900
+  (To find the PC name: Start > Settings > System > About > Device name.)
+- The first time, Windows may ask to allow OhMyTask through the firewall: click Allow
+  (private networks). If others still can't connect, ask IT to open TCP port 8900 on this PC.
+
+EVERY DAY
+- Manager: Overview shows what's pending, in progress, complete and overdue.
+  Team tasks > Table is the whole list like an Excel sheet (click a heading to sort).
+  "Give someone a task" assigns work; only the manager can set due dates.
+- Employees: My day and My tasks. Press Start when they begin a task, tick it when it's complete
+  (both times are saved). Right-click any task for more options.
+- Reports: pick the whole team or one person and a period, then Save as PDF or Excel report.
+
+UPDATING
+- Settings > Update OhMyTask > pick the new OhMyTask.exe > Upload and restart.
+  Everything is kept. The version number is at the bottom of every page.
+
+BACKUP
+- All data is in ohmytask.db next to OhMyTask.exe. Copy that file somewhere safe now and then
+  (close OhMyTask from the tray icon first, or copy ohmytask.db-wal along with it).
+
+Created by Sameer Alhindi & Mohammad Wahaj.

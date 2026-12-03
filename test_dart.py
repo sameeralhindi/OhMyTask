@@ -1,0 +1,301 @@
+"""Self-check for OhMyTask: python test_dart.py  (temp database, real HTTP on a spare port)."""
+import io, json, os, sqlite3, tempfile, threading, time, urllib.error, urllib.request, zipfile
+from datetime import date, timedelta
+from http.server import ThreadingHTTPServer
+import dart, tasks
+
+TMP = tempfile.mkdtemp()
+
+# an old DART database (old types, priorities, statuses) is moved over and converted on first start
+dart.HERE, dart.OLD_DB, dart.DB = TMP, os.path.join(TMP, "dart.db"), os.path.join(TMP, "ohmytask.db")
+old = sqlite3.connect(dart.OLD_DB)
+old.executescript("""CREATE TABLE dart_items(id INTEGER PRIMARY KEY, kind TEXT, title TEXT NOT NULL, notes TEXT DEFAULT '', assignee TEXT NOT NULL,
+  created_by TEXT, status TEXT, priority TEXT, due TEXT DEFAULT '', customer TEXT DEFAULT '', location TEXT DEFAULT '', minutes INTEGER DEFAULT 0,
+  created REAL, updated REAL, done REAL);
+  INSERT INTO dart_items(kind,title,assignee,status,priority,created,updated) VALUES('visit','old visit','Ali','pending','urgent',1,1),
+  ('troubleshooting','old fix','Ali','cancelled','normal',1,5),('other','old misc','Ali','pending','low',1,1);""")
+old.commit(); old.close()
+dart.init()
+assert not os.path.exists(dart.OLD_DB) and os.path.exists(dart.DB)
+with dart.db() as c:
+    rows = {r["title"]: dict(r) for r in c.execute("SELECT * FROM dart_items")}
+    assert (rows["old visit"]["kind"], rows["old visit"]["priority"]) == ("Site-Survey", "high")
+    assert (rows["old fix"]["kind"], rows["old fix"]["status"], rows["old fix"]["priority"], rows["old fix"]["done"]) == ("Support Call", "done", "medium", 5)
+    assert tasks.types(c) == list(tasks.DEFAULT_TYPES) + ["Other"]       # a type still in use is kept
+    c.execute("DELETE FROM dart_items")
+
+srv = ThreadingHTTPServer(("127.0.0.1", 0), dart.H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+BASE = f"http://127.0.0.1:{srv.server_port}/api/"
+
+
+def http(path, body=None, cookie=None, ctype="application/json", raw=None):
+    data = raw if raw is not None else None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(BASE + path, data=data, headers={"Content-Type": ctype, **({"Cookie": cookie} if cookie else {})})
+    try:
+        with urllib.request.urlopen(req) as r:
+            ck = r.headers.get("Set-Cookie")
+            return r.status, json.loads(r.read() or b"null"), ck.split(";")[0] if ck else None
+    except urllib.error.HTTPError as e:
+        try:
+            body = json.loads(e.read() or b"null")
+        except OSError:          # the server refused a big upload without reading it and closed the connection
+            body = None
+        return e.code, body, None
+
+
+def xlsx(rows):
+    """A minimal .xlsx: rows of (cell ref, value); numbers stay numbers, text is inline."""
+    cells = {}
+    for ref, v in rows:
+        cells.setdefault(int("".join(ch for ch in ref if ch.isdigit())), []).append((ref, v))
+    xml = "".join(f'<row r="{n}">' + "".join(f'<c r="{ref}"><v>{v}</v></c>' if isinstance(v, (int, float)) else
+                                             f'<c r="{ref}" t="inlineStr"><is><t>{v}</t></is></c>' for ref, v in cs) + "</row>"
+                  for n, cs in sorted(cells.items()))
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("xl/workbook.xml", '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
+        z.writestr("xl/worksheets/sheet1.xml", f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{xml}</sheetData></worksheet>')
+    return b.getvalue()
+
+
+today = date.today().isoformat()
+assert http("version")[1] == {"app": "OhMyTask", "version": dart.VERSION}
+assert http("dart/stats")[0] == 401                                   # nothing without sign-in
+assert http("me")[1]["setup"] is True
+code, _, boss = http("setup", {"name": "Sara", "password": "manager123"})
+assert code == 200 and boss
+assert http("setup", {"name": "X", "password": "whatever12"})[0] == 400  # only once
+assert http("users", {"name": "Ali", "password": "employee1"}, boss)[0] == 200
+assert http("users", {"name": "Omar", "password": "employee2"}, boss)[0] == 200
+assert http("users", {"name": "Bad", "password": "short"}, boss)[0] == 400
+_, _, ali = http("login", {"name": "ali", "password": "employee1"})   # names are not case sensitive
+assert ali and http("login", {"name": "Ali", "password": "nope"})[0] == 403
+assert http("users", cookie=ali)[0] == 403                             # employees can't manage the team
+assert http("items", {"title": "x"}, ali, ctype="text/plain")[0] == 403  # forms from other sites refused
+assert http("me", cookie=ali)[1]["version"] == dart.VERSION
+
+# manager assigns (with a deadline), employee logs own work (never a deadline)
+yesterday = (date.today() - timedelta(days=1)).isoformat()
+t1 = http("dart/items", {"title": "Fix uplink", "kind": "Support Call", "assignee": "Ali", "priority": "high", "due": yesterday}, boss)[1]["id"]
+t2 = http("dart/items", {"title": "Visit branch", "kind": "Site-Survey", "assignee": "Omar"}, boss)[1]["id"]
+c1 = http("dart/items", {"title": "Called ISP", "kind": "Support Call", "status": "done"}, ali)[1]["id"]
+assert http("dart/items", {"title": "sneaky", "assignee": "Omar"}, ali)[0] == 403
+assert http("dart/items", {"title": "my own deadline", "due": today}, ali)[0] == 403
+assert http(f"dart/items/{t1}", {"due": today}, ali)[0] == 403           # can't move the manager's deadline
+assert http(f"dart/items/{t1}", {"due": yesterday, "notes": "on it"}, ali)[0] == 200   # sending it back unchanged is fine
+assert http("dart/items", {"title": ""}, ali)[0] == 400
+assert http("dart/items", {"title": "x", "kind": "party"}, ali)[0] == 400
+assert http("dart/items", {"title": "x", "priority": "urgent"}, ali)[0] == 400
+assert http("dart/items", {"title": "x", "due": "tomorrow"}, boss)[0] == 400
+assert http(f"dart/items/{http('dart/items', {'title': 'default type'}, ali)[1]['id']}", cookie=ali)[1]["kind"] == "Meeting"
+
+mine = http("dart/items", cookie=ali)[1]
+assert {i["title"] for i in mine} == {"Fix uplink", "Called ISP", "default type"}   # Ali can't see Omar's work
+assert http(f"dart/items/{t2}", cookie=ali)[0] == 403
+assert http(f"dart/items/{t2}", {"status": "done"}, ali)[0] == 403
+assert [i["id"] for i in http("dart/items?q=TSK-%03d" % t2, cookie=boss)[1]] == [t2]   # search by task number
+
+# Start stamps the start time, Complete the finish time; back to Pending clears both
+assert http(f"dart/items/{t1}", {"status": "in_progress"}, ali)[0] == 200
+a = http(f"dart/items/{t1}", cookie=ali)[1]
+assert a["started"] and not a["done"]
+time.sleep(0.01)
+assert http(f"dart/items/{t1}", {"status": "done"}, ali)[0] == 200
+b = http(f"dart/items/{t1}", cookie=ali)[1]
+assert b["started"] == a["started"] and b["done"] >= b["started"]
+s = http("dart/stats", cookie=boss)[1]
+assert (s["done"], s["open"], s["by_kind"]["Support Call"]) == (2, 2, 2), s
+assert s["by_person"]["Ali"]["done"] == 2 and s["by_person"]["Omar"]["open"] == 1
+assert sum(s["per_day"][today].values()) == 2 and sum(s["hours"]) == 2
+assert http("dart/stats?user=Omar", cookie=boss)[1]["done"] == 0
+assert http("dart/stats?from=2026-01-01&to=2027-06-01", cookie=boss)[0] == 400  # over a year
+assert http(f"dart/items/{t1}", {"status": "pending"}, ali)[0] == 200
+b = http(f"dart/items/{t1}", cookie=ali)[1]
+assert b["started"] is None and b["done"] is None
+
+# done items outside the range drop off; open ones always show
+with dart.db() as c:
+    c.execute("UPDATE dart_items SET done=? WHERE id=?", (time.time() - 10 * 86400, c1))
+old = (date.today() - timedelta(days=3)).isoformat()
+assert c1 not in {i["id"] for i in http(f"dart/items?from={old}&to={today}", cookie=boss)[1]}
+
+# every list comes back in date order: soonest deadline first, blank deadlines last
+dues = [i["due"] for i in http("dart/items", cookie=boss)[1]]
+assert dues == sorted(d for d in dues if d) + [d for d in dues if not d], dues
+
+# employees can't delete work a manager gave them
+assert http(f"dart/items/{t1}/delete", {}, ali)[0] == 403
+assert http(f"dart/items/{c1}/delete", {}, ali)[0] == 200
+
+# task types: only managers change them; a rename moves every task with it; a removed type stays on its tasks
+assert http("dart/types", {"types": [{"name": "X"}]}, ali)[0] == 403
+assert http("dart/types", {"types": [{"name": "A"}, {"name": "a"}]}, boss)[0] == 400
+assert http("dart/types", {"types": []}, boss)[0] == 400
+assert http("dart/types", {"types": [{"name": "Support / Fault", "was": "Support Call"}, {"name": "Meeting", "was": "Meeting"},
+                                     {"name": "Training", "was": None}]}, boss)[0] == 200
+assert http("dart/meta", cookie=ali)[1]["kinds"] == ["Support / Fault", "Meeting", "Training"]
+assert http(f"dart/items/{t1}", cookie=boss)[1]["kind"] == "Support / Fault"
+assert http(f"dart/items/{t2}", {"title": "still Site-Survey"}, boss)[0] == 200       # removed type kept on its task
+assert http("dart/items", {"title": "x", "kind": "Site-Survey"}, boss)[0] == 400      # but can't be picked for new ones
+
+# lockout after 5 wrong passwords
+for _ in range(5):
+    http("login", {"name": "Omar", "password": "wrong"})
+assert http("login", {"name": "Omar", "password": "employee2"})[0] == 429
+dart.fails.clear()
+
+# saved names come back as suggestions, most used first, one per spelling
+for cu in ("Acme Telecom", "acme telecom", "Beta Bank"):
+    http("dart/items", {"title": "Site check", "customer": cu, "location": "HQ"}, boss)
+sg = http("dart/suggest", cookie=ali)[1]
+assert sg["customer"][0].lower() == "acme telecom" and len(sg["customer"]) == 2 and sg["location"] == ["HQ"], sg
+
+# CSV: the Excel tracker's columns, formulas defused, empty cells stay empty
+x = http("dart/items", {"title": "=HYPERLINK(1)", "customer": "", "assignee": "Omar"}, boss)[1]["id"]
+with dart.db() as c:
+    csv_text = tasks.export_csv(c, {}, "Sara", True).decode("utf-8-sig")
+assert csv_text.startswith("Task ID,Date,Customer Name,Task Type,Assigned Employee,Priority,Due Date,Status,Remarks,")
+assert f"TSK-{x:03d}" in csv_text and "'=HYPERLINK(1)" in csv_text and ",'," not in csv_text
+
+# Excel import: header found below a title, dates as Excel day numbers, words mapped, preview first, no double import
+sheet = xlsx([("A2", "Communication Department Task Management"),
+              ("A5", "Task ID"), ("B5", "Date"), ("C5", "Customer Name"), ("D5", "Task Type"), ("E5", "Assigned Employee"),
+              ("F5", "Priority"), ("G5", "Due Date"), ("H5", "Status"), ("I5", "Remarks"), ("L5", "Task Status Summary"),
+              ("A6", "TSK-001"), ("B6", 46296), ("C6", "Northwind"), ("D6", "Meeting"), ("E6", "ali"), ("F6", "High"), ("G6", 46297), ("H6", "In-Progress"), ("I6", "Initial requirement gathering"),
+              ("A7", "TSK-002"), ("B7", 46297), ("C7", "Contoso"), ("D7", "Installation"), ("E7", "Lina Haddad"), ("F7", "Medium"), ("G7", 46298), ("H7", "Complete"), ("I7", "Awaiting client specs"),
+              ("E8", "Ali"), ("F8", "Medium"), ("H8", "Pending")])
+assert http("dart/import?dry=1", cookie=ali, ctype="application/octet-stream", raw=sheet)[0] == 403
+assert http("dart/import?dry=1", cookie=boss, ctype="application/octet-stream", raw=b"not a workbook")[0] == 400
+code, prev, _ = http("dart/import?dry=1", cookie=boss, ctype="application/octet-stream", raw=sheet)
+assert code == 200 and prev["add"] == 2 and prev["new_types"] == ["Installation"] and prev["unknown_people"] == ["Lina Haddad"], prev
+assert len(prev["skipped"]) == 1 and prev["sample"][0]["assignee"] == "Ali" and prev["sample"][0]["status"] == "in_progress"
+assert "Installation" not in http("dart/meta", cookie=boss)[1]["kinds"]         # the preview changed nothing
+assert http("dart/import?dry=0", cookie=boss, ctype="application/octet-stream", raw=sheet)[1]["add"] == 2
+got = {i["customer"]: i for i in http("dart/items?q=Northwind", cookie=boss)[1] + http("dart/items?q=Contoso", cookie=boss)[1]}
+assert (got["Northwind"]["due"], got["Northwind"]["priority"], got["Northwind"]["kind"]) == ("2026-10-02", "high", "Meeting") and got["Northwind"]["started"]
+assert got["Contoso"]["status"] == "done" and got["Contoso"]["done"]
+assert "Installation" in http("dart/meta", cookie=boss)[1]["kinds"]
+again = http("dart/import?dry=1", cookie=boss, ctype="application/octet-stream", raw=sheet)[1]
+assert (again["add"], again["duplicates"]) == (0, 2)
+
+# saved companies and places: remembered from tasks, picked later, renamed everywhere, managers edit the list
+r = http("dart/items", {"title": "zq-bank-visit", "customer": "Harbor Bank", "location": "Riyadh HQ"}, ali)[1]
+assert (r["new_company"], r["new_place"]) == ("Harbor Bank", "Riyadh HQ"), r
+assert http("dart/items", {"title": "again", "customer": "harbor bank"}, ali)[1]["new_company"] is None   # already saved, any spelling case
+zid = http("dart/items", {"title": "zq-edit"}, ali)[1]["id"]
+assert http(f"dart/items/{zid}", {"customer": "Edited Co"}, ali)[1]["new_company"] == "Edited Co"          # editing a task saves it too
+cos = {c["name"]: c for c in http("dart/companies", cookie=ali)[1]}
+assert cos["Harbor Bank"]["location"] == "Riyadh HQ" and "Riyadh HQ" in [p["name"] for p in http("dart/places", cookie=ali)[1]]
+assert http("dart/suggest", cookie=ali)[1]["companies"]["Harbor Bank"]["location"] == "Riyadh HQ"
+assert http("dart/companies", {"name": "x"}, ali)[0] == 403
+assert http("dart/companies", {"name": "Harbor Bank Ltd", "was": "Harbor Bank", "contact": "Huda", "phone": "0500", "location": "Riyadh HQ"}, boss)[0] == 200
+got = [(i["title"], i["customer"]) for i in http("dart/items?q=zq-bank", cookie=boss)[1]]; assert got == [("zq-bank-visit", "Harbor Bank Ltd")], got
+assert http("dart/companies", {"name": "Northwind", "was": "Harbor Bank Ltd"}, boss)[0] == 400          # no merging by accident
+assert http("dart/places", {"name": "Riyadh Head Office", "was": "Riyadh HQ"}, boss)[0] == 200
+assert http("dart/items?q=zq-bank", cookie=boss)[1][0]["location"] == "Riyadh Head Office"
+assert http("dart/companies/delete", {"name": "Harbor Bank Ltd"}, boss)[0] == 200
+assert "Harbor Bank Ltd" not in [c["name"] for c in http("dart/companies", cookie=boss)[1]]
+assert http("dart/items?q=zq-bank", cookie=boss)[1][0]["customer"] == "Harbor Bank Ltd"             # tasks keep the name
+
+# anyone can add a task type from the task form; a differently-cased name reuses the existing type
+k = http("dart/items", {"title": "audit", "kind": "Network Audit", "new_type": 1}, ali)
+assert k[0] == 200 and "Network Audit" in http("dart/meta", cookie=ali)[1]["kinds"]
+assert http("dart/items", {"title": "audit 2", "kind": "network audit", "new_type": 1}, ali)[0] == 200
+assert http("dart/meta", cookie=ali)[1]["kinds"].count("Network Audit") == 1
+
+# team name: shown everywhere, set by managers
+assert http("dart/meta", cookie=ali)[1]["org"] == "Technical Department"
+assert http("dart/settings", {"org": "IT Support"}, ali)[0] == 403
+assert http("dart/settings", {"org": ""}, boss)[0] == 400
+assert http("dart/settings", {"org": "IT Support"}, boss)[0] == 200 and http("dart/meta", cookie=ali)[1]["org"] == "IT Support"
+
+# the Excel report: a real workbook with a summary sheet (and its charts) and the task list
+req = urllib.request.Request(BASE + f"dart/report.xlsx?from={old}&to={today}", headers={"Cookie": boss})
+with urllib.request.urlopen(req) as r:
+    data = r.read()
+    assert r.headers["Content-Type"].startswith("application/vnd.openxmlformats")
+import openpyxl
+wb = openpyxl.load_workbook(io.BytesIO(data))
+assert wb.sheetnames == ["Summary", "Tasks"] and wb["Tasks"]["A1"].value == "Task ID" and wb["Summary"]["A1"].value.startswith("IT Support")
+assert wb["Tasks"].max_row > 3 and len(wb["Summary"]._charts) == 3
+
+# ---- regression checks for the pre-handover review ----
+# type renames are a swap, not a merge
+m1 = http("dart/items", {"title": "rv-meet", "kind": "Meeting"}, boss)[1]["id"]
+t_before = http("dart/types", cookie=boss)[1]
+assert http("dart/types", {"types": [{"name": "Installation", "was": "Meeting"}, {"name": "Meeting", "was": "Installation"}] +
+            [{"name": t, "was": t} for t in t_before if t not in ("Meeting", "Installation")]}, boss)[0] == 200
+assert http(f"dart/items/{m1}", cookie=boss)[1]["kind"] == "Installation"
+# a typed type name is capped and never becomes a formula in the Excel report
+k = http("dart/items", {"title": "rv-x", "kind": '=HYPERLINK("http://x","y")' + "x" * 50, "new_type": 1}, ali)
+assert k[0] == 200 and len(http(f"dart/items/{k[1]['id']}", cookie=ali)[1]["kind"]) == 40
+req = urllib.request.Request(BASE + f"dart/report.xlsx?from={old}&to={today}", headers={"Cookie": boss})
+with urllib.request.urlopen(req) as r:
+    wb = openpyxl.load_workbook(io.BytesIO(r.read()))
+assert not [c.coordinate for ws in wb for row in ws.iter_rows() for c in row if c.data_type == "f"], "a typed name became a formula"
+# bad dates on downloads answer with a message
+assert http("dart/report.xlsx?from=2026-13-01&to=2026-12-01", cookie=boss)[0] == 400
+assert http("dart/export.csv?from=nonsense", cookie=boss)[0] == 400
+# employees see only work assigned to them, even work they created and the manager then gave away
+own = http("dart/items", {"title": "rv-mine-then-given"}, ali)[1]["id"]
+assert http(f"dart/items/{own}", {"assignee": "Sara"}, boss)[0] == 200
+assert http(f"dart/items/{own}", cookie=ali)[0] == 403 and http(f"dart/items/{own}/delete", {}, ali)[0] == 403
+assert own not in [i["id"] for i in http("dart/items", cookie=ali)[1]]
+# titles of other people's tasks never show up in an employee's suggestions
+http("dart/items", {"title": "rv-secret-job", "assignee": "Sara"}, boss)
+assert "rv-secret-job" not in http("dart/suggest", cookie=ali)[1]["title"] and "rv-secret-job" in http("dart/suggest", cookie=boss)[1]["title"]
+# adding a customer that already exists never wipes its details
+http("dart/companies", {"name": "RV Co", "phone": "555", "contact": "Omar"}, boss)
+assert http("dart/companies", {"name": "rv co", "location": "X"}, boss)[0] == 400
+assert {c["name"]: c for c in http("dart/companies", cookie=boss)[1]}["RV Co"]["phone"] == "555"
+# a deleted saved customer stays deleted after a restart
+http("dart/items", {"title": "rv-gone", "customer": "RV Gone Ltd"}, boss)
+http("dart/companies/delete", {"name": "RV Gone Ltd"}, boss)
+dart.init()
+assert "RV Gone Ltd" not in [c["name"] for c in http("dart/companies", cookie=boss)[1]]
+# names match whatever the capitals: tasks imported for 'rv nadia' show up for the account 'RV Nadia'
+def raw_xlsx(sheet_xml):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("xl/workbook.xml", '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
+        z.writestr("xl/worksheets/sheet1.xml", '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + sheet_xml + '</sheetData></worksheet>')
+    return b.getvalue()
+cell = lambda v, t="inlineStr": f'<c t="inlineStr"><is><t>{v}</t></is></c>' if t == "inlineStr" else f'<c t="{t}"><v>{v}</v></c>'
+row = lambda *cs: "<row>" + "".join(cs) + "</row>"          # no r= on rows or cells: valid, and some programs write it that way
+head = row(*(cell(h) for h in ("Date", "Customer Name", "Task Type", "Assigned Employee", "Due Date", "Status", "Remarks")))
+sheet = raw_xlsx(head + row(cell("2026-11-01T00:00:00", "d"), cell("Acme"), cell("Meeting"), cell("rv nadia"), cell("2026-11-05T00:00:00", "d"), cell("Pending"), cell("Weekly review")))
+got = http("dart/import?dry=0", cookie=boss, ctype="application/octet-stream", raw=sheet)
+assert got[0] == 200 and got[1]["add"] == 1, got
+wk = [i for i in http("dart/items?q=Weekly%20review", cookie=boss)[1]]
+assert wk[0]["due"] == "2026-11-05" and time.strftime("%Y-%m-%d", time.localtime(wk[0]["created"])) == "2026-11-01"
+# the same weekly task a week later is a new task, not a duplicate
+sheet2 = raw_xlsx(head + row(cell("2026-11-01T00:00:00", "d"), cell("Acme"), cell("Meeting"), cell("rv nadia"), cell("2026-11-05T00:00:00", "d"), cell("Pending"), cell("Weekly review"))
+                  + row(cell("2026-11-08T00:00:00", "d"), cell("Acme"), cell("Meeting"), cell("rv nadia"), cell("2026-11-05T00:00:00", "d"), cell("Pending"), cell("Weekly review")))
+assert (lambda r: (r["add"], r["duplicates"]))(http("dart/import?dry=1", cookie=boss, ctype="application/octet-stream", raw=sheet2)[1]) == (1, 1)
+assert http("users", {"name": "RV Nadia", "password": "employee9"}, boss)[0] == 200
+_, _, nad = http("login", {"name": "RV Nadia", "password": "employee9"})
+assert [i["title"] for i in http("dart/items", cookie=nad)[1]] == ["Weekly review"]
+# a workbook it can't understand gets a clear message, not a dropped connection
+broken = raw_xlsx("<row><c><v>1</v></c></row>").replace(b"sheetData", b"sheetDatx")
+assert http("dart/import?dry=1", cookie=boss, ctype="application/octet-stream", raw=broken)[0] == 400
+
+# updates: managers only, and a copy running from source refuses them
+assert http("update/upload", cookie=ali, ctype="application/octet-stream", raw=b"MZ" + b"0" * 2_000_000)[0] == 403
+assert "from source" in http("update/upload", cookie=boss, ctype="application/octet-stream", raw=b"MZ" + b"0" * 2_000_000)[1]["error"]
+
+# a bad request size is refused straight away
+import http.client as hcl
+hc = hcl.HTTPConnection("127.0.0.1", srv.server_port)
+hc.putrequest("POST", "/api/login"); hc.putheader("Content-Type", "application/json"); hc.putheader("Content-Length", "-1"); hc.endheaders()
+assert hc.getresponse().status == 413
+
+assert http("users/Sara/delete", {}, boss)[0] == 400                    # can't delete yourself
+assert http("users/Omar/delete", {}, boss)[0] == 200
+assert "Omar" not in http("dart/meta", cookie=boss)[1]["people"]
+assert http(f"dart/items/{x}", {"title": "edited", "assignee": "Omar"}, boss)[0] == 200   # removed person's work stays editable
+assert http(f"dart/items/{x}", {"assignee": "Ghost"}, boss)[0] == 400
+assert http("logout", {}, ali)[0] == 200 and http("dart/items", cookie=ali)[0] == 401
+print("OhMyTask self-check passed")
