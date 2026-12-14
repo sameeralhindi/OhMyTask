@@ -26,7 +26,12 @@ def init(c):
     CREATE TABLE IF NOT EXISTS dart_settings(key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE IF NOT EXISTS dart_companies(name TEXT PRIMARY KEY COLLATE NOCASE, contact TEXT DEFAULT '', phone TEXT DEFAULT '',
       email TEXT DEFAULT '', location TEXT DEFAULT '');
-    CREATE TABLE IF NOT EXISTS dart_places(name TEXT PRIMARY KEY COLLATE NOCASE);""")
+    CREATE TABLE IF NOT EXISTS dart_places(name TEXT PRIMARY KEY COLLATE NOCASE);
+    CREATE TABLE IF NOT EXISTS dart_remarks(id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL, author TEXT, text TEXT NOT NULL, created REAL);
+    CREATE INDEX IF NOT EXISTS dart_remarks_item ON dart_remarks(item_id);
+    CREATE TABLE IF NOT EXISTS dart_notes(id INTEGER PRIMARY KEY, user TEXT COLLATE NOCASE, text TEXT, item_id INTEGER, actor TEXT,
+      created REAL, seen INTEGER DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS dart_notes_user ON dart_notes(user, seen);""")
     # saved companies and places start out as every name already typed on a task
     if not c.execute("SELECT 1 FROM dart_settings WHERE key='saved_seeded'").fetchone():    # once only: a deleted one must stay deleted
         c.execute("INSERT OR IGNORE INTO dart_companies(name) SELECT DISTINCT customer FROM dart_items WHERE customer<>''")
@@ -142,6 +147,21 @@ def ts(d):
     return datetime.combine(d, datetime.min.time()).timestamp()
 
 
+def managers(c):
+    return [r[0] for r in c.execute("SELECT name FROM users WHERE role='manager'")]
+
+
+def tid(iid):
+    return f"TSK-{iid:03d}"
+
+
+def tell(c, who, actor, iid, text):
+    """Bell notifications for everyone in who, except the person who did it."""
+    for u in {w.lower(): w for w in who if w}.values():
+        if u.lower() != actor.lower():
+            c.execute("INSERT INTO dart_notes(user,text,item_id,actor,created) VALUES(?,?,?,?,?)", (u, text, iid, actor, time.time()))
+
+
 def people(c):
     return [r[0] for r in c.execute("SELECT name FROM users WHERE role IN ('manager','employee') ORDER BY name COLLATE NOCASE")]
 
@@ -195,7 +215,8 @@ def visible(user, manager):
 
 def items(c, q, user, manager):
     where, args = visible(user, manager)
-    sql = f"SELECT * FROM dart_items WHERE {where}"
+    sql = (f"SELECT *, (SELECT text FROM dart_remarks WHERE item_id=dart_items.id ORDER BY id DESC LIMIT 1) AS last_remark,"
+           f" (SELECT COUNT(*) FROM dart_remarks WHERE item_id=dart_items.id) AS remarks FROM dart_items WHERE {where}")
     if q.get("user"):
         sql, args = sql + " AND assignee=? COLLATE NOCASE", args + [q["user"]]
     if q.get("status") == "open":
@@ -212,8 +233,9 @@ def items(c, q, user, manager):
     if q.get("q"):
         like = f"%{q['q']}%"
         num = re.fullmatch(r"\s*(?:tsk-?)?0*(\d+)\s*", q["q"], re.I)     # "TSK-012" or "12" finds task 12
-        sql += " AND (title LIKE ? OR notes LIKE ? OR customer LIKE ? OR location LIKE ? OR kind LIKE ? OR id=?)"
-        args += [like] * 5 + [int(num.group(1)) if num else -1]
+        sql += (" AND (title LIKE ? OR notes LIKE ? OR customer LIKE ? OR location LIKE ? OR kind LIKE ? OR id=?"
+                " OR id IN (SELECT item_id FROM dart_remarks WHERE text LIKE ?))")
+        args += [like] * 5 + [int(num.group(1)) if num else -1, like]
     # one order for every list: soonest deadline first, no deadline last, then oldest first (status/priority mixing made dates jump)
     sql += " ORDER BY CASE WHEN due='' THEN 1 ELSE 0 END, due, created, id"
     return [dict(r) for r in c.execute(sql, args)]
@@ -228,7 +250,10 @@ def get(c, iid, user, manager):
     return dict(r)
 
 
-def save(c, iid, b, user, manager):
+STATUS_DID = {"in_progress": "started", "done": "completed", "pending": "reopened"}
+
+
+def save(c, iid, b, user, manager, quiet=False):
     now = time.time()
     if iid is None:
         f = clean(c, b, user, manager)
@@ -239,7 +264,12 @@ def save(c, iid, b, user, manager):
         f.update(created_by=user, created=now, updated=now)
         co, pl = remember(c, f.get("customer"), f.get("location"))
         cur = c.execute(f"INSERT INTO dart_items({','.join(f)}) VALUES({','.join('?' * len(f))})", list(f.values()))
-        return {"id": cur.lastrowid, "new_company": co, "new_place": pl}
+        n = cur.lastrowid
+        if f["assignee"].lower() != user.lower():
+            tell(c, [f["assignee"]], user, n, f"{user} gave you {tid(n)}: {f['title']}")
+        elif not manager:
+            tell(c, managers(c), user, n, f"{user} added {tid(n)}: {f['title']}")
+        return {"id": n, "new_company": co, "new_place": pl}
     old = get(c, iid, user, manager)
     f = clean(c, b, user, manager, old)
     if "status" in f:                                  # the clock times: Start stamps started, Complete stamps done
@@ -248,6 +278,13 @@ def save(c, iid, b, user, manager):
     f["updated"] = now
     co, pl = remember(c, f.get("customer"), f.get("location"))
     c.execute(f"UPDATE dart_items SET {','.join(k + '=?' for k in f)} WHERE id=?", [*f.values(), iid])
+    title, who = f.get("title") or old["title"], f.get("assignee") or old["assignee"]
+    if who.lower() != old["assignee"].lower():
+        tell(c, [who], user, iid, f"{user} gave you {tid(iid)}: {title}")
+    if f.get("status", old["status"]) != old["status"] and not quiet:
+        tell(c, managers(c) + [who], user, iid, f"{user} {STATUS_DID[f['status']]} {tid(iid)}: {title}")
+    if f.get("due", old["due"]) != old["due"]:
+        tell(c, [who], user, iid, f"{user} set the due date of {tid(iid)} to {f['due'] or 'none'}")
     return {"ok": True, "new_company": co, "new_place": pl}
 
 
@@ -256,7 +293,41 @@ def delete(c, iid, user, manager):
     if not manager and (r["created_by"] or "").lower() != user.lower():
         raise PermissionError("only a manager can delete work they gave you")
     c.execute("DELETE FROM dart_items WHERE id=?", (iid,))
+    c.execute("DELETE FROM dart_remarks WHERE item_id=?", (iid,))
+    c.execute("DELETE FROM dart_notes WHERE item_id=?", (iid,))
     return {"ok": True}
+
+
+def remarks(c, iid):
+    return [dict(r) for r in c.execute("SELECT author, text, created FROM dart_remarks WHERE item_id=? ORDER BY id", (iid,))]
+
+
+def add_remark(c, iid, b, user, manager):
+    """A dated remark on a task ("customer didn't answer"); with status it also closes or starts the task."""
+    it = get(c, iid, user, manager)
+    text = str(b.get("text") or "").strip()[:2000]
+    if not text:
+        raise ValueError("write the remark first")
+    c.execute("INSERT INTO dart_remarks(item_id,author,text,created) VALUES(?,?,?,?)", (iid, user, text, time.time()))
+    st = b.get("status")
+    if st and st != it["status"]:
+        save(c, iid, {"status": st}, user, manager, quiet=True)
+    did = f" {STATUS_DID[st]} {tid(iid)}" if st in STATUS_DID and st != it["status"] else f" on {tid(iid)}"
+    tell(c, managers(c) + [it["assignee"]], user, iid, f"{user}{did}: {text[:150]}")
+    return {"ok": True}
+
+
+def notes(c, user):
+    rows = [dict(r) for r in c.execute("SELECT id, text, item_id, actor, created, seen FROM dart_notes WHERE user=? ORDER BY id DESC LIMIT 40", (user,))]
+    return {"items": rows, **poll(c, user)}
+
+
+def poll(c, user):
+    """Unread count for the bell, and a stamp that changes whenever any task or remark does (pages redraw on change)."""
+    unread = c.execute("SELECT COUNT(*) FROM dart_notes WHERE user=? AND seen=0", (user,)).fetchone()[0]
+    a = c.execute("SELECT MAX(updated), COUNT(*) FROM dart_items").fetchone()
+    r = c.execute("SELECT MAX(id) FROM dart_remarks").fetchone()[0]
+    return {"unread": unread, "stamp": f"{a[0]}-{a[1]}-{r}"}
 
 
 def stats(c, q, user, manager):
@@ -506,12 +577,22 @@ def route(c, method, p, q, b, user, manager):
         iid = int(p[1])
         if p[2:] == ["delete"] and method == "POST":
             return delete(c, iid, user, manager)
+        if p[2:] == ["remarks"] and method == "POST":
+            return add_remark(c, iid, b, user, manager)
         if len(p) == 2:
-            return get(c, iid, user, manager) if method == "GET" else save(c, iid, b, user, manager)
+            return dict(get(c, iid, user, manager), remarks=remarks(c, iid)) if method == "GET" else save(c, iid, b, user, manager)
     if p == ["suggest"]:                                # saved names, so people pick instead of retyping
         return dict(customer=[r["name"] for r in companies(c)], location=[r["name"] for r in places(c)],
                     title=[r[0] for r in c.execute(f"SELECT title FROM dart_items WHERE {visible(user, manager)[0]} GROUP BY title COLLATE NOCASE ORDER BY COUNT(*) DESC, MAX(created) DESC LIMIT 500", visible(user, manager)[1])],
                     companies={r["name"]: {k: r[k] for k in ("contact", "phone", "email", "location")} for r in companies(c)})
     if p == ["stats"]:
         return stats(c, q, user, manager)
+    if p == ["poll"]:
+        return poll(c, user)
+    if p == ["notes"]:
+        return notes(c, user)
+    if p == ["notes", "seen"] and method == "POST":
+        c.execute("UPDATE dart_notes SET seen=1 WHERE user=? AND seen=0", (user,))
+        c.execute("DELETE FROM dart_notes WHERE user=? AND created<?", (user, time.time() - 60 * 86400))   # keep two months
+        return {"ok": True}
     return None

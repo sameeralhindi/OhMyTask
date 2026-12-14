@@ -90,6 +90,11 @@ select:hover{border-color:var(--acc)}
 .picker{display:grid;grid-template-columns:90px 1fr;gap:10px 12px;align-items:center}.picker>span{font-weight:600;color:var(--mute);font-size:13px}@media(max-width:600px){.picker{grid-template-columns:1fr}}
 @media(max-width:700px){.cal>div{min-height:62px}.ev{font-size:0;height:6px;padding:0}.more{font-size:10px}}
 /* right-click menu */
+#bell{position:relative;padding:5px 9px}#bell .ic{width:17px;height:17px}#bell b{position:absolute;top:-7px;right:-7px;background:#e81123;color:#fff;border-radius:9px;font-size:11px;min-width:18px;line-height:18px;padding:0 4px;text-align:center;border:2px solid var(--hdr)}
+#bell.on{background:#e81123;border-color:#ff6b6b;animation:ring 1.6s ease-in-out 2}@keyframes ring{0%,100%{transform:none}20%{transform:rotate(-12deg)}40%{transform:rotate(10deg)}60%{transform:rotate(-6deg)}}
+#ctx.notes{width:min(380px,92vw);max-height:70vh;overflow:auto}#ctx.notes button{display:block;line-height:1.35}#ctx.notes button.new{background:var(--acc2);font-weight:600}#ctx.notes small{display:block;color:var(--mute);font-weight:400}
+.rlog{border:1px solid var(--line);border-radius:4px;max-height:190px;overflow:auto;background:var(--line2)}.rlog div{padding:6px 10px;border-bottom:1px solid var(--line)}.rlog div:last-child{border:0}.rlog small{color:var(--mute)}
+.rmk{color:var(--acc)}
 #ctx{position:fixed;z-index:25;background:var(--pane);border:1px solid var(--line);border-radius:4px;box-shadow:0 8px 28px #0003;padding:5px;min-width:220px;display:none}
 #ctx button{display:flex;gap:9px;width:100%;border:0;background:none;text-align:left;padding:7px 10px;border-radius:4px}#ctx button:hover,#ctx button:focus-visible{background:var(--acc2)}
 #ctx hr{border:0;border-top:1px solid var(--line);margin:4px 0}#ctx .lbl{font-size:11px;color:var(--mute);padding:4px 10px 0;font-weight:600}
@@ -135,7 +140,7 @@ table.xl{border-collapse:collapse;width:100%;font-size:13px}
   <div>OhMyTask<br><small id="orgname">Task tracker</small></div></div><span class="role" id="role"></span>
  <nav id="nav"></nav>
  <button id="theme" title="Switch light / dark">Dark</button>
- <span id="who" class="mute small"></span><button class="sm" onclick="about()">About</button><button class="sm" onclick="changePw()">Password</button><button class="sm" onclick="logout()">Sign out</button>
+ <button id="bell" class="bell" title="Notifications" aria-label="Notifications"></button><span id="who" class="mute small"></span><button class="sm" onclick="about()">About</button><button class="sm" onclick="changePw()">Password</button><button class="sm" onclick="logout()">Sign out</button>
 </header>
 <main id="view"></main>
 <footer class="noprint" id="foot" hidden></footer>
@@ -146,7 +151,7 @@ table.xl{border-collapse:collapse;width:100%;font-size:13px}
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const LABEL={pending:'Pending',in_progress:'In-Progress',done:'Complete',low:'Low',medium:'Medium',high:'High'};   // same words as the department's Excel tracker
 // one line-icon set (stroke = text colour), so icons are white on coloured squares and grey in details
-const SV={visit:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+const SV={bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',note:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',visit:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
  call:'<path d="M5 3.5h3.5l2 5-2.6 1.6a11 11 0 0 0 5 5l1.6-2.6 5 2v3.5a2 2 0 0 1-2 2A17 17 0 0 1 3 5.5a2 2 0 0 1 2-2z"/>',
  troubleshooting:'<path d="M14.5 3.5a5 5 0 0 0-4.3 7.1L3.5 17.3a2.1 2.1 0 0 0 3 3l6.7-6.7a5 5 0 0 0 7.1-4.3l-3 3-2.8-.6-.6-2.8z"/>',
  installation:'<path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>',
@@ -201,7 +206,7 @@ const nice=s=>s?dmy(new Date(s+'T00:00')):'';
 const when=t=>t?new Date(t*1000).toLocaleString(undefined,{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 const byDone=a=>a.slice().sort((x,y)=>(y.done||0)-(x.done||0));   // completed work: newest first, everywhere
 const isOpen=i=>i.status==='pending'||i.status==='in_progress', isLate=i=>isOpen(i)&&i.due&&i.due<TODAY();
-const mondayOf=d=>addDays(d,-((d.getDay()+6)%7));
+const weekStart=d=>addDays(d,-d.getDay());   // weeks run Sunday to Saturday (Saudi Arabia)
 let ME={}, META={}, MGR=false, view='', R=null, PERSON='', BOARDQ={q:'',kind:'',status:''}, BOARDMODE='table', SORT={k:'id',d:-1}, CAL=new Date(), SELDAY=null;
 
 // theme: light by default, the choice is remembered on this computer
@@ -218,7 +223,7 @@ const personPick=redraw=>MGR?`<select onchange="PERSON=this.value;${redraw}()" a
 
 // ---------- date ranges ----------
 function preset(p){const t=new Date();
- const m={today:[t,t,'Today'],yesterday:[addDays(t,-1),addDays(t,-1),'Yesterday'],week:[mondayOf(t),t,'This week'],
+ const m={today:[t,t,'Today'],yesterday:[addDays(t,-1),addDays(t,-1),'Yesterday'],week:[weekStart(t),t,'This week'],
   d7:[addDays(t,-6),t,'Last 7 days'],month:[new Date(t.getFullYear(),t.getMonth(),1),t,'This month'],d30:[addDays(t,-29),t,'Last 30 days']}[p];
  return {p,from:iso(m[0]),to:iso(m[1]),label:m[2]}}
 R=preset('today');
@@ -234,7 +239,7 @@ const NAV={mgr:[['dash','chart','Overview'],['board','board','Team tasks'],['cal
 async function start(){ME=await api('me');
  if(!ME.user)return signIn();
  META=await api('dart/meta');MGR=ME.role==='manager';const r=MGR?'mgr':'emp';document.body.classList.add(r);
- $('#hdr').hidden=false;$('#role').textContent=MGR?'Manager console':'My workspace';$('#who').textContent=ME.user;$('#orgname').textContent=META.org;drawFoot();
+ $('#hdr').hidden=false;$('#role').textContent=MGR?'Manager console':'My workspace';$('#who').textContent=ME.user;$('#bell').onclick=openBell;drawBell(0);tick();setInterval(tick,15000);$('#orgname').textContent=META.org;drawFoot();
  $('#nav').innerHTML=NAV[r].map(([v,i,t])=>`<button data-v="${v}">${ic(i)} ${t}</button>`).join('');
  document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
  $('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');setTheme(document.documentElement.dataset.theme);
@@ -249,6 +254,18 @@ const logout=run(async()=>{await api('logout',{});location.reload()});
 async function changePw(){const v=await ask('Change your password',[{k:'old',label:'Current password',type:'password'},{k:'new',label:'New password (8+ characters)',type:'password'}]);
  if(v)run(async()=>{await api('password',v);toast('Password changed',1)})()}
 
+// ---------- bell + auto-refresh: every 15 s ask what's new; redraw the page when any task changed ----------
+let STAMP='', UNREAD=0;
+function drawBell(n){UNREAD=n;const b=$('#bell');b.classList.toggle('on',n>0);b.innerHTML=ic('bell')+(n?`<b>${n>99?'99+':n}</b>`:'');
+ b.title=n?n+' new notification'+(n===1?'':'s'):'Notifications';document.title=(n?`(${n}) `:'')+'OhMyTask'}
+const busy=()=>{const a=document.activeElement;return $('#dlg').open||($('#ctx')||{}).style?.display==='block'||document.hidden||['settings','team'].includes(view)
+ ||a&&a.closest&&a.closest('#view')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
+async function tick(){let p;try{p=await api('dart/poll')}catch(e){return}
+ if(p.unread!==UNREAD)drawBell(p.unread);
+ if(STAMP&&p.stamp!==STAMP){if(busy())return;refresh()}STAMP=p.stamp}
+const openBell=run(async e=>{e.stopPropagation();const r=$('#bell').getBoundingClientRect(), n=await api('dart/notes');
+ openCtx(r.left-300,r.bottom+6,`<div class="lbl">Notifications</div>${n.items.map(x=>`<button class="${x.seen?'':'new'}" onclick="closeCtx();editItem(${x.item_id})">${esc(x.text)}<small>${when(x.created)}</small></button>`).join('')||'<div class="mute small" style="padding:10px">Nothing yet. You will see new tasks, updates and remarks here.</div>'}`);
+ $('#ctx').classList.add('notes');if(n.unread){await api('dart/notes/seen',{});drawBell(0)}});
 function show(v){view=v;closeCtx();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));run({dash,board,report,team,myday,mytasks,cal,settings}[v])()}
 const refresh=()=>show(view);
 
@@ -295,20 +312,26 @@ async function editItem(id,preset={}){
  const ppl=META.people.some(p=>same(p,it.assignee))?META.people:[...META.people,it.assignee];   // a removed person's work keeps its owner
  const fields=[{k:'kind',label:'Task type',value:it.kind,options:[...(META.kinds.includes(it.kind)?META.kinds:[...META.kinds,it.kind]).map(k=>[k,k]),['__new','+ New type…']]},
   {k:'status',label:'Status',value:it.status,options:META.statuses.map(k=>[k,L(k)])},
-  {k:'title',label:'Remarks (what is the task?)',value:it.title,ph:'e.g. Router down at branch office',wide:1},
+  {k:'title',label:'Task (what needs doing?)',value:it.title,ph:'e.g. Router down at branch office',wide:1},
   {k:'customer',label:'Customer',value:it.customer,ph:'Type to search saved customers'},{k:'location',label:'Location',value:it.location,ph:'Type to search saved places'},
   ...(MGR?[{k:'assignee',label:'Assigned employee',value:it.assignee,options:ppl.map(p=>[p,p])}]:[]),
   {k:'priority',label:'Priority',value:it.priority,options:META.priorities.map(k=>[k,L(k)])},
   ...(MGR?[{k:'due',label:'Due date (optional)',value:it.due,type:'date'}]:[]),
   {k:'notes',label:'Notes',value:it.notes,type:'area',wide:1,ph:'What was done, what is left…'},
+  {k:'remark',label:id?'Add a remark (saved with the date and time)':'First remark (optional)',type:'area',wide:1,ph:"e.g. Customer didn't answer, will try again tomorrow"},
   ...(MGR&&META.mail?[{k:'notify',label:'Send an email to the employee about this task',type:'check',value:!id,wide:1}]:[])];
  const canDel=id&&(MGR||it.created_by===ME.user);
  const times=id?[`added by ${esc(it.created_by)} ${when(it.created)}`,it.started?`started ${when(it.started)}`:'',it.done?`completed ${when(it.done)}`:'',!MGR&&it.due?`due ${nice(it.due)} (set by your manager)`:''].filter(Boolean).join(' · '):'';
  const pr=ask(id?'Edit '+tid(it):'New task',fields,(canDel?`<button type="button" class="del" onclick="delItem(${id})">Delete</button>`:'')+(times?`<span class="mute small" style="flex-basis:100%;order:-1">${times}</span>`:''),
   {title:sug.title||[],customer:sug.customer||[],location:sug.location||[]});
- hookForm(sug.companies||{});const v=await pr;
+ hookForm(sug.companies||{});
+ if(id&&it.remarks.length)$('#d-remark').closest('div').insertAdjacentHTML('beforebegin',`<div style="grid-column:1/-1"><label>Remarks so far (newest first)</label><div class="rlog">${it.remarks.slice().reverse().map(x=>`<div><small>${when(x.created)} · ${esc(x.author)}</small><br>${esc(x.text)}</div>`).join('')}</div></div>`);
+ const v=await pr;
  if(v&&v.kind==='__new'){v.kind=(($('#d-newkind')||{}).value||'').trim();v.new_type=1;if(!v.kind)return toast('Type a name for the new task type')}
- if(v)run(async()=>{const r=await api('dart/items'+(id?'/'+id:''),v);if(v.new_type)META=await api('dart/meta');
+ if(v)run(async()=>{const remark=v.remark.trim();delete v.remark;let st;
+  if(remark&&id&&v.status!==it.status){st=v.status;delete v.status}      // one notice: "Ali completed TSK-012: customer didn't answer"
+  const r=await api('dart/items'+(id?'/'+id:''),v);if(v.new_type)META=await api('dart/meta');
+  if(remark)await api(`dart/items/${id||r.id}/remarks`,{text:remark,status:st});
   toast((id?'Saved':'Added')+(r.new_company?` · new customer saved: ${r.new_company}`:'')+(r.new_place?` · new place saved: ${r.new_place}`:'')+(r.email?` · ${r.email.msg}`:''),!r.email||r.email.ok);refresh()})()}
 // "+ New type…" opens a name box; picking a saved company fills its usual location and shows its contact
 function hookForm(cos){const k=$('#d-kind');
@@ -322,19 +345,24 @@ function hookForm(cos){const k=$('#d-kind');
 const delItem=run(async id=>{if(!confirm('Delete this item for good?'))return;$('#dlg').close();closeCtx();await api(`dart/items/${id}/delete`,{});toast('Deleted',1);refresh()});
 const patch=run(async(id,b,msg)=>{closeCtx();await api('dart/items/'+id,b);if(msg)toast(msg,1);refresh()});
 const setStatus=(id,s)=>patch(id,{status:s},s==='done'?'Complete ✓ (time saved)':s==='in_progress'?'Started (time saved)':'');
+async function remarkItem(id,st){closeCtx();const pr=ask(st==='done'?'Close with a remark':'Add a remark',[{k:'text',label:'Remark (saved with the date and time, your manager can see it)',type:'area',wide:1,ph:st==='done'?"e.g. Customer didn't answer, closing":'e.g. Waiting for the part, back on Sunday'}]);
+ $('#d-text').focus();const v=await pr;
+ if(v)run(async()=>{await api(`dart/items/${id}/remarks`,{text:v.text,status:st});toast(st==='done'?'Closed, remark saved':'Remark saved',1);refresh()})()}
 const copyItem=run(async id=>{closeCtx();const i=await api('dart/items/'+id), b={};
  for(const k of ['kind','title','notes','priority','customer','location'])b[k]=i[k];if(MGR){b.assignee=i.assignee;b.due=i.due}
  const r=await api('dart/items',{...b,status:'pending'});toast('Copy made',1);editItem(r.id)});
 
 // ---------- right-click menu (works on any task anywhere, and on calendar days) ----------
 function closeCtx(){const m=$('#ctx');if(m)m.style.display='none'}
-function openCtx(x,y,html){const m=$('#ctx');m.innerHTML=html;m.style.display='block';
+function openCtx(x,y,html){const m=$('#ctx');m.classList.remove('notes');m.innerHTML=html;m.style.display='block';x=Math.max(8,x);m.style.display='block';
  m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+'px';(m.querySelector('button')||m).focus()}
 document.addEventListener('contextmenu',e=>{const t=e.target.closest('[data-id]'), d=e.target.closest('[data-day]');
  if(!t&&!d||e.target.closest('dialog'))return;e.preventDefault();
  if(t){const id=+t.dataset.id, st=t.dataset.st, inD=n=>iso(addDays(new Date(),n));
   openCtx(e.clientX,e.clientY,`<button onclick="closeCtx();editItem(${id})">${ic('edit')} Open / edit</button>
    ${st==='pending'?`<button onclick="setStatus(${id},'in_progress')">${ic('play')} Start (saves the start time)</button>`:''}
+   <button onclick="remarkItem(${id})">${ic('note')} Add a remark…</button>
+   ${st!=='done'?`<button onclick="remarkItem(${id},'done')">${ic('check')} Close with a remark…</button>`:''}
    ${st==='done'?`<button onclick="setStatus(${id},'pending')">${ic('undo')} Open it again</button>`:`<button onclick="setStatus(${id},'done')">${ic('check')} Mark as complete</button>`}
    <button onclick="copyItem(${id})">${ic('copy')} Make a copy</button><hr>
    <div class="lbl">Priority</div><div class="opts">${META.priorities.map(p=>`<button onclick="patch(${id},{priority:'${p}'},'Priority: ${L(p)}')">${L(p)}</button>`).join('')}</div>
@@ -355,7 +383,8 @@ function trow(i,showWho){const done=i.status==='done', late=isLate(i);
   <button class="chk" title="${done?'Open it again':'Mark as complete'}" aria-label="${done?'Open it again':'Mark as complete'}" onclick="event.stopPropagation();setStatus(${i.id},'${done?'pending':'done'}')">${done?ic('check'):''}</button>
   <div class="tmain"><div class="tt"><span class="tid">${tid(i)}</span> ${esc(i.title)}</div><div class="meta"><span class="tag" style="--c:${col(i.kind)}">${ICON[i.kind]} ${esc(i.kind)}</span>
    ${showWho?`<span>${ic('user')} ${esc(i.assignee)}</span>`:''}${i.created_by&&i.created_by!==i.assignee&&i.created_by!==ME.user?`<span>from ${esc(i.created_by)}</span>`:''}${i.customer?`<span>${ic('building')} ${esc(i.customer)}</span>`:''}${i.location?`<span>${ic('visit')} ${esc(i.location)}</span>`:''}
-   ${i.due&&!done?`<span class="${late?'late':''}">${ic('cal')} ${nice(i.due)}${late?' · late':''}</span>`:''}${i.started&&!done?`<span>${ic('play')} started ${when(i.started)}</span>`:''}${done?`<span>${ic('check')} completed ${when(i.done)}</span>`:''}</div></div>
+   ${i.due&&!done?`<span class="${late?'late':''}">${ic('cal')} ${nice(i.due)}${late?' · late':''}</span>`:''}${i.started&&!done?`<span>${ic('play')} started ${when(i.started)}</span>`:''}${done?`<span>${ic('check')} completed ${when(i.done)}</span>`:''}${i.last_remark?`<span class="rmk" title="${i.remarks} remark${i.remarks===1?'':'s'}">${ic('note')} ${esc(i.last_remark.slice(0,90))}</span>`:''}</div></div>
+  <button class="sm" title="Add a remark" aria-label="Add a remark" onclick="event.stopPropagation();remarkItem(${i.id})">${ic('note')}</button>
   ${i.priority!=='medium'?`<span class="small pri-${i.priority}">${L(i.priority)}</span>`:''}
   ${i.status==='in_progress'?'<span class="pill">In-Progress</span>':i.status==='pending'?`<button class="sm" onclick="event.stopPropagation();setStatus(${i.id},'in_progress')">${ic('play')} Start</button>`:''}</div>`}
 const quickLog=()=>`<div class="card noprint"><h3>Log something quickly</h3><div class="quick">
@@ -436,7 +465,7 @@ async function byPerson(){const today=TODAY(), list=await api('dart/items?'+qs({
 const TCOLS=[['id','Task ID',i=>`<span class="tid">${tid(i)}</span>`],['created','Date',i=>`<span class="dt">${dmy(new Date(i.created*1000))}</span>`],
  ['customer','Customer',i=>esc(i.customer)],['kind','Task type',i=>`<span class="dot" style="background:${col(i.kind)}"></span>${esc(i.kind)}`],['assignee','Employee',i=>esc(i.assignee)],
  ['priority','Priority',i=>`<span class="pri-${i.priority}">${L(i.priority)}</span>`],['due','Due date',i=>i.due?`<span class="dt ${isLate(i)?'late':''}" title="${isLate(i)?'Overdue':''}">${dmy(new Date(i.due+'T00:00'))}</span>`:''],
- ['status','Status',i=>`<span class="st st-${i.status}">${L(i.status)}</span>`],['title','Remarks',i=>esc(i.title)]];
+ ['status','Status',i=>`<span class="st st-${i.status}">${L(i.status)}</span>`],['title','Task',i=>esc(i.title)],['last_remark','Latest remark',i=>i.last_remark?`<span class="rmk">${esc(i.last_remark.slice(0,80))}</span>`:'']];
 async function taskTable(){const today=TODAY();
  const list=await api('dart/items?'+qs({user:PERSON,kind:BOARDQ.kind,q:BOARDQ.q,status:BOARDQ.status}));   // every task, like the Excel sheet
  const rank={priority:{high:0,medium:1,low:2},status:{pending:0,in_progress:1,done:2}};
@@ -455,7 +484,7 @@ async function taskTable(){const today=TODAY();
  $('#bk').onchange=e=>{BOARDQ.kind=e.target.value;board()};$('#bs').onchange=e=>{BOARDQ.status=e.target.value;board()}}
 
 // ---------- employee: my day ----------
-async function myday(){const t=new Date(), today=iso(t), mon=mondayOf(t);
+async function myday(){const t=new Date(), today=iso(t), mon=weekStart(t);
  const [S,W,open,WC]=await Promise.all([api('dart/stats'),api('dart/stats?'+qs({from:iso(mon),to:iso(addDays(mon,6))})),api('dart/items?status=open'),weekCal()]);
  const late=open.filter(isLate), now=open.filter(i=>i.due===today||i.status==='in_progress').filter(i=>!isLate(i)), K=S.by_kind;
  const h=t.getHours(), hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
@@ -498,14 +527,14 @@ function calGrid(start,weeks,by,month){const today=TODAY();let cells='';
   cells+=`<div class="${month!=null&&dt.getMonth()!==month?'out':''} ${d===today?'today':''} ${d===SELDAY?'sel':''}" data-day="${d}" onclick="pickDay('${d}')" title="Click to see the day · right-click to plan work">
    <div class="dh"><span class="dnum">${dt.getDate()}${month==null&&(n===0||dt.getDate()===1)?' '+dt.toLocaleDateString(undefined,{month:'short'}):''}</span>${due||fin?`<span class="cnt">${due?`<b class="${a.some(isLate)?'late':''}">${due} due</b>`:''}${due&&fin?' · ':''}${fin?`${fin} done`:''}</span>`:''}</div>
    ${a.slice(0,4).map(ev).join('')}${a.length>4?`<div class="more">+${a.length-4} more</div>`:''}</div>`}
- return `<div class="cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(w=>`<div class="wd">${w}</div>`).join('')}${cells}</div>
+ return `<div class="cal">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(w=>`<div class="wd">${w}</div>`).join('')}${cells}</div>
   <div class="legend" style="margin-top:8px"><span><i style="background:var(--acc)"></i>Coloured = deadline, still open</span><span>${ic('check')} Grey = completed that day</span><span>${ic('alert')} High priority</span><span><i style="box-shadow:inset 0 0 0 2px var(--bad)"></i>Overdue</span>${MGR&&!PERSON?'<span><b>AB</b> = who it belongs to</span>':''}<span>Hover a task for details</span></div>`}
 let SCROLLDAY=false;
 function pickDay(d){SELDAY=d;CAL=new Date(d+'T00:00');SCROLLDAY=true;show('cal')}
-async function weekCal(){const mon=mondayOf(new Date()), list=await api('dart/items?'+qs({from:iso(mon),to:iso(addDays(mon,13)),user:PERSON}));
+async function weekCal(){const mon=weekStart(new Date()), list=await api('dart/items?'+qs({from:iso(mon),to:iso(addDays(mon,13)),user:PERSON}));
  return `<div class="card"><div class="row" style="margin-bottom:10px"><h3 style="margin:0">${ic('cal')} ${MGR?(PERSON?esc(PERSON)+"'s":'Team')+' deadlines':'My deadlines'} · this week and next</h3><span class="sp"></span><button class="sm" onclick="show('cal')">Full calendar →</button></div>${calGrid(mon,2,groupDays(list))}</div>`}
-async function cal(){const y=CAL.getFullYear(), m=CAL.getMonth(), first=new Date(y,m,1), start=mondayOf(first), today=TODAY();
- const weeks=Math.ceil(((first.getDay()+6)%7+new Date(y,m+1,0).getDate())/7), end=addDays(start,weeks*7-1);
+async function cal(){const y=CAL.getFullYear(), m=CAL.getMonth(), first=new Date(y,m,1), start=weekStart(first), today=TODAY();
+ const weeks=Math.ceil((first.getDay()+new Date(y,m+1,0).getDate())/7), end=addDays(start,weeks*7-1);
  const list=await api('dart/items?'+qs({from:iso(start),to:iso(end),user:PERSON})), by=groupDays(list);
  const sel=SELDAY?by[SELDAY]||[]:[], sDue=sel.filter(isOpen), sFin=byDone(sel.filter(i=>i.status==='done'));
  const monthDue=list.filter(i=>isOpen(i)&&i.due>=iso(first)&&i.due<=iso(new Date(y,m+1,0)));
@@ -629,14 +658,15 @@ async function settings(){const [ty,cos,pls,mail]=await Promise.all([api('dart/t
     <select id="m-sec" aria-label="Security">${[['starttls','STARTTLS'],['ssl','SSL/TLS'],['none','None']].map(([k,t])=>`<option value="${k}" ${(MAIL.smtp_security||'starttls')===k?'selected':''}>${t}</option>`).join('')}</select></div></div>
    <div><label class="small mute">User name</label><input id="m-user" value="${esc(MAIL.smtp_user)}" autocomplete="off" style="width:100%"></div>
    <div><label class="small mute">Password</label><input id="m-pass" type="password" autocomplete="new-password" placeholder="${MAIL.has_password?'saved (leave empty to keep)':''}" style="width:100%"></div>
-   <div style="grid-column:1/-1"><label class="small mute">Send from (email address)</label><input id="m-from" value="${esc(MAIL.smtp_from)}" placeholder="tasks@company.com" style="width:100%"></div></div>
+   <div style="grid-column:1/-1"><label class="small mute">Send from (email address)</label><input id="m-from" value="${esc(MAIL.smtp_from)}" placeholder="tasks@company.com" style="width:100%"></div>
+   <div style="grid-column:1/-1"><label class="ckl"><input type="checkbox" id="m-upd" ${MAIL.mail_updates==='1'?'checked':''}>Also email every update: new tasks, started / completed, remarks and due dates (to whoever it concerns, if they have an email in Team)</label></div></div>
    <div class="row" style="margin-top:12px"><span class="small ${MAIL.ready?'':'mute'}">${MAIL.ready?ic('check')+' Ready':'Not set up yet'}</span><span class="sp"></span><button onclick="testMail()">Send a test email</button><button class="pri" onclick="saveMail()">Save</button></div></div>
   <div class="card"><h3>${ic('info')} About</h3>${aboutHtml()}</div></div>`;
  drawTypes();
  $('#xf').onchange=run(()=>importXlsx(true));
  $('#upf').onchange=()=>$('#upgo').disabled=!$('#upf').files[0];
  $('#upgo').onclick=run(uploadUpdate)}
-const mailForm=()=>({smtp_host:$('#m-host').value,smtp_port:$('#m-port').value,smtp_security:$('#m-sec').value,smtp_user:$('#m-user').value,smtp_pass:$('#m-pass').value,smtp_from:$('#m-from').value});
+const mailForm=()=>({smtp_host:$('#m-host').value,smtp_port:$('#m-port').value,smtp_security:$('#m-sec').value,smtp_user:$('#m-user').value,smtp_pass:$('#m-pass').value,smtp_from:$('#m-from').value,mail_updates:$('#m-upd').checked});
 const saveMail=run(async()=>{MAIL=await api('dart/mail',mailForm());META=await api('dart/meta');toast('Email settings saved',1);settings()});
 const testMail=run(async()=>{await api('dart/mail',mailForm());META=await api('dart/meta');const me=(await api('users')).find(u=>same(u.name,ME.user));
  const v=await ask('Send a test email',[{k:'to',label:'Send it to',value:me&&me.email||'',type:'email',wide:1}]);if(!v)return;

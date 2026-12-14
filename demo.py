@@ -57,6 +57,12 @@ def seed():
             started = now - rnd.randint(3600, 2 * 86400) if i % 3 == 0 else None
             add(rnd.choice(kinds), who, "in_progress" if started else "pending", due, started=started,
                 prio=rnd.choice(["medium", "medium", "high", "low"]), by="Sara")
+        lines = ["Customer didn't answer, will call again tomorrow", "On site, waiting for the building manager",
+                 "Part ordered, arrives Sunday", "Spoke to their IT contact, needs approval first"]
+        for iid, who in c.execute("SELECT id, assignee FROM dart_items WHERE status<>'done' ORDER BY id LIMIT 8").fetchall():
+            t, text = now - rnd.randint(600, 86400), rnd.choice(lines)           # a remark and Sara's bell notice for it
+            c.execute("INSERT INTO dart_remarks(item_id,author,text,created) VALUES(?,?,?,?)", (iid, who, text, t))
+            c.execute("INSERT INTO dart_notes(user,text,item_id,actor,created) VALUES('Sara',?,?,?,?)", (f"{who} on TSK-{iid:03d}: {text}", iid, who, t))
 
 
 def save_names():

@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse, unquote
 import mailer, tasks
 
 APP = "OhMyTask"
-VERSION = "2026.12.03.03"     # bump on every release (date + number); a newer exe replaces an older running copy
+VERSION = "2026.12.14.01"     # bump on every release (date + number); a newer exe replaces an older running copy
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))   # database lives here
 ASSETS = getattr(sys, "_MEIPASS", HERE)                                                             # bundled page + logo
@@ -205,11 +205,14 @@ class H(BaseHTTPRequestHandler):
     def dart(self, method, path, q, body, user, role, c):
         try:
             parts = path.split("/")[3:]
+            n0 = c.execute("SELECT COALESCE(MAX(id),0) FROM dart_notes").fetchone()[0] if method == "POST" else None
             out = tasks.route(c, method, parts, q, body, user, role == "manager")
             if (method == "POST" and body.get("notify") and role == "manager" and parts[:1] == ["items"] and len(parts) <= 2
                     and isinstance(out, dict)):
                 c.commit()                                      # the task is saved whatever happens to the email
                 out["email"] = self.notify(c, out.get("id") or int(parts[1]), user)
+            if n0 is not None and tasks.setting(c, "mail_updates") == "1":
+                self.mail_updates(c, n0, out)
         except PermissionError as e:
             return self.send({"error": str(e)}, 403)
         except KeyError:
@@ -217,6 +220,28 @@ class H(BaseHTTPRequestHandler):
         except ValueError as e:
             return self.send({"error": str(e)}, 400)
         return self.send(out) if out is not None else self.send({"error": "not found"}, 404)
+
+    def mail_updates(self, c, n0, out):
+        """Every bell notice this request made also goes by email, in the background so saving stays instant."""
+        c.commit()
+        # shortcut: notes from a request saved at the same moment could be mailed twice; fine for a team-sized app
+        rows = [tuple(r) for r in c.execute("SELECT n.text, u.name, u.email FROM dart_notes n JOIN users u ON u.name=n.user COLLATE NOCASE"
+                                            " WHERE n.id>? AND COALESCE(u.email,'')<>''", (n0,))]
+        if isinstance(out, dict) and (out.get("email") or {}).get("ok"):
+            rows = [r for r in rows if " gave you " not in r[0]]          # the full task email already went
+        link = f"http://{self.headers.get('Host', 'localhost:8900')}/"
+        def go():
+            conn = db()
+            try:
+                for text, name, email in rows:
+                    try:
+                        mailer.send(conn, email, f"OhMyTask: {text[:150]}", f"Hello {name},\n\n{text}\n\nOpen OhMyTask to see it: {link}\n")
+                    except ValueError as e:
+                        print("update email not sent:", e)
+            finally:
+                conn.close()
+        if rows:
+            threading.Thread(target=go, daemon=True).start()
 
     def notify(self, c, iid, manager):
         """Email the task to the person it's assigned to. Returns what happened, for the manager's message."""

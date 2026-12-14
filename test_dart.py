@@ -325,6 +325,34 @@ FakeSMTP.fail = False
 assert http("dart/mail/test", {"to": "boss@example.com"}, boss)[1]["to"] == "boss@example.com" and SENT[-1]["Subject"] == "OhMyTask test email"
 assert http("dart/mail/test", {"to": "boss@example.com"}, ali)[0] == 403
 
+# remarks: dated notes on a task; "close with a remark"; the bell tells the other side, never the person who did it
+p0 = http("dart/poll", cookie=ali)[1]
+rm = http("dart/items", {"title": "Call customer back", "assignee": "Ali"}, boss)[1]["id"]
+p1 = http("dart/poll", cookie=ali)[1]
+assert p1["unread"] == p0["unread"] + 1 and p1["stamp"] != p0["stamp"]
+assert http(f"dart/items/{rm}/remarks", {"text": " "}, ali)[0] == 400
+assert http(f"dart/items/{t2}/remarks", {"text": "peek"}, ali)[0] == 403                 # someone else's task
+http("dart/notes/seen", {}, boss)
+assert http(f"dart/items/{rm}/remarks", {"text": "Customer didn't answer", "status": "done"}, ali)[0] == 200
+it = http(f"dart/items/{rm}", cookie=boss)[1]
+assert it["status"] == "done" and it["done"] and [(x["author"], x["text"]) for x in it["remarks"]] == [("Ali", "Customer didn't answer")]
+row = next(i for i in http("dart/items", cookie=boss)[1] if i["id"] == rm)
+assert row["last_remark"] == "Customer didn't answer" and row["remarks"] == 1
+bn = http("dart/notes", cookie=boss)[1]
+assert bn["unread"] == 1 and bn["items"][0]["text"] == f"Ali completed TSK-{rm:03d}: Customer didn't answer", bn
+assert http("dart/notes/seen", {}, boss)[0] == 200 and http("dart/poll", cookie=boss)[1]["unread"] == 0
+assert http("dart/poll", cookie=ali)[1]["unread"] == p1["unread"]                       # nothing for Ali's own remark
+assert http(f"dart/items/{rm}/remarks", {"text": "Called again, fixed"}, boss)[0] == 200
+assert http("dart/notes", cookie=ali)[1]["items"][0]["text"].startswith(f"Sara on TSK-{rm:03d}")
+# with "email updates" on, each notice also goes by email (in the background)
+n = len(SENT)
+assert http("dart/mail", {"smtp_host": "smtp.example.com", "smtp_from": "tasks@example.com", "mail_updates": True}, boss)[1]["mail_updates"] == "1"
+assert http(f"dart/items/{rm}", {"status": "pending"}, boss)[0] == 200
+for _ in range(50):
+    if len(SENT) > n: break
+    time.sleep(0.05)
+assert SENT[-1]["To"] == "ali@example.com" and f"Sara reopened TSK-{rm:03d}" in SENT[-1]["Subject"], [m["Subject"] for m in SENT[n:]]
+
 # updates: managers only, and a copy running from source refuses them
 assert http("update/upload", cookie=ali, ctype="application/octet-stream", raw=b"MZ" + b"0" * 2_000_000)[0] == 403
 assert "from source" in http("update/upload", cookie=boss, ctype="application/octet-stream", raw=b"MZ" + b"0" * 2_000_000)[1]["error"]

@@ -31,7 +31,11 @@ OhMyTask is a small task tracker for a team and its manager, built first for tec
 - **Saved customers and places:** pick from a list so names are spelled the same every time. Picking a customer fills in its usual location and shows the contact. New names are saved automatically.
 - **Task types are yours:** start with Meeting, Installation, Site-Survey, Project/SLA and Support Call, then add, rename, reorder or remove them. Anyone can add a new type from the task form.
 - **Import from Excel:** load an existing tracker (Task ID, Date, Customer Name, Task Type, Assigned Employee, Priority, Due Date, Status, Remarks). You see a preview first, and rows already imported are skipped.
-- **Email when you give someone a task:** tick *Send an email to the employee* on the task form, and they get the task details and a link to OhMyTask. It works with your company mail server, Office 365 or Gmail (Settings > Email notifications, with a test button).
+- **Remarks on every task:** anyone working on a task adds dated remarks ("customer didn't answer, will try tomorrow"), or closes it with a remark. The full history stays on the task, and the latest remark shows in every list, so the manager sees where each job stands.
+- **Notifications:** a bell next to your name turns red with a count when something new happens: a task given to you, a task started or completed, a remark or a due date change. Click it to see the list and jump to the task.
+- **Always up to date:** pages refresh by themselves every 15 seconds, so nobody has to press refresh.
+- **Weeks start on Sunday** in the calendar and the "This week" filter.
+- **Email when you give someone a task:** tick *Send an email to the employee* on the task form, and they get the task details and a link to OhMyTask. It works with your company mail server, Office 365 or Gmail (Settings > Email notifications, with a test button). Turn on *Also email every update* to send each notification by email too.
 - **Accounts:** the first account is the manager, created on the server PC. Managers add people with their email address, reset passwords and give manager rights.
 - **Updates from the browser:** a manager uploads a new exe and OhMyTask restarts itself with all data kept. The version is in the footer and the About box.
 - Right-click menus on every task and calendar day, and light and dark mode.

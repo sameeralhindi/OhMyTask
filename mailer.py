@@ -4,7 +4,7 @@ Standard library only (smtplib); works with Office 365, Gmail (app password) or 
 import re, smtplib, ssl
 from email.message import EmailMessage
 
-KEYS = ("smtp_host", "smtp_port", "smtp_security", "smtp_user", "smtp_pass", "smtp_from")
+KEYS = ("smtp_host", "smtp_port", "smtp_security", "smtp_user", "smtp_pass", "smtp_from", "mail_updates")
 EMAIL = re.compile(r"^[^@\s,;<>\"']+@[^@\s,;<>\"']+\.[^@\s,;<>\"']+$")
 
 
@@ -34,7 +34,7 @@ def save(c, b):
         raise ValueError("the port is a number like 587 or 465")
     sec = b.get("smtp_security") if b.get("smtp_security") in ("starttls", "ssl", "none") else "starttls"
     f = dict(smtp_host=host, smtp_port=port, smtp_security=sec, smtp_user=str(b.get("smtp_user") or "").strip()[:200],
-             smtp_from=check_address(b.get("smtp_from")))
+             smtp_from=check_address(b.get("smtp_from")), mail_updates="1" if b.get("mail_updates") else "0")
     if host and not f["smtp_from"]:
         raise ValueError("fill in the 'From' address the emails are sent from")
     if b.get("smtp_pass"):                              # an empty box keeps the saved password
