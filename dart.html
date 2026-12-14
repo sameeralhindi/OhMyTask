@@ -229,6 +229,10 @@ const colorCard=()=>{let cur='';try{cur=localStorage.getItem(colorKey())||''}cat
   <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(COLORS).map(([k,c])=>`<button class="${k===cur?'pri':''}" onclick="setColor('${k}')" aria-pressed="${k===cur}"><span class="swatch" style="display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;background:${c[1]?c[1][2]:(MGR?'#1f4e78':'#185c37')}"></span> ${c[0]}</button>`).join('')}</div>
   <div class="row" style="margin-top:12px"><label class="small mute" for="cwheel">Any colour:</label><input id="cwheel" type="color" value="${/^#/.test(cur)?cur:'#2f5597'}" oninput="applyColor(this.value)" onchange="setColor(this.value)" title="Open the colour wheel" style="width:54px;height:32px;padding:2px;cursor:pointer;${/^#/.test(cur)?'outline:2px solid var(--acc)':''}">${/^#/.test(cur)?`<span class="small mute num">${cur}</span>`:''}</div>
   <div class="row" style="margin-top:12px"><span class="small mute">Mode:</span><button class="${dark?'':'pri'}" onclick="setTheme('light');show(view)">${ic('sun')} Light</button><button class="${dark?'pri':''}" onclick="setTheme('dark');show(view)">${ic('moon')} Dark</button></div></div>`};
+// printing (Save as PDF, Ctrl+P) always uses the standard light look, whatever mode or colour is on screen; put back afterwards
+let PRINTWAS=null;
+addEventListener('beforeprint',()=>{if(PRINTWAS)return;PRINTWAS=document.documentElement.dataset.theme;document.documentElement.dataset.theme='light';applyColor('')});
+addEventListener('afterprint',()=>{if(PRINTWAS==null)return;document.documentElement.dataset.theme=PRINTWAS;PRINTWAS=null;applyColor()});
 function setTheme(t){document.documentElement.dataset.theme=t;applyColor();$('#theme').innerHTML=t==='dark'?ic('sun')+' Light':ic('moon')+' Dark';try{localStorage.setItem('dart-theme',t)}catch(e){}}
 try{document.documentElement.dataset.theme=localStorage.getItem('dart-theme')||'light'}catch(e){}
 
