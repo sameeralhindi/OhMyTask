@@ -36,7 +36,7 @@ OhMyTask is a small task tracker for a team and its manager, built first for tec
 - **Always up to date:** pages refresh by themselves every 15 seconds, so nobody has to press refresh.
 - **Weeks start on Sunday** in the calendar and the "This week" filter.
 - **Email when you give someone a task:** tick *Send an email to the employee* on the task form, and they get the task details and a link to OhMyTask. It works with your company mail server, Office 365 or Gmail (Settings > Email notifications, with a test button). Turn on *Also email every update* to send each notification by email too.
-- **Settings for everyone:** employees have their own Settings page to save their email address, change their password, send themselves a test email, and pick their own colours (Navy, Green, Teal, Purple, Maroon, Orange, Graphite, Black) in light or dark mode.
+- **Settings for everyone:** employees have their own Settings page to save their email address, change their password, send themselves a test email, and pick their own colours: 8 ready-made or any colour from the colour wheel, in light or dark mode.
 - **Accounts:** the first account is the manager, created on the server PC. Managers add people with their email address, reset passwords and give manager rights.
 - **Updates from the browser:** a manager uploads a new exe and OhMyTask restarts itself with all data kept. The version is in the footer and the About box.
 - Right-click menus on every task and calendar day, and light and dark mode.
@@ -88,6 +88,7 @@ Everything is in `ohmytask.db` next to the program. To back it up, quit OhMyTask
 
 ## Building and checking
 - `python test_dart.py` runs the self-check on a temporary database.
+- `python check_upgrade.py` upgrades copies of every saved `dist\backup-before-*` database with this version and confirms nothing is lost.
 - `python demo.py` runs a demo with made-up data on port 8901. The password for all demo accounts is at the top of the file.
 - `build.bat` builds `dist\OhMyTask.exe` with PyInstaller. Bump `VERSION` in `dart.py` first (date + number, e.g. `2026.12.01.05`).
 
