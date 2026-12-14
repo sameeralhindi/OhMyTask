@@ -324,6 +324,9 @@ assert http(f"dart/items/{r and http('dart/items?q=no%20address', cookie=boss)[1
 FakeSMTP.fail = False
 assert http("dart/mail/test", {"to": "boss@example.com"}, boss)[1]["to"] == "boss@example.com" and SENT[-1]["Subject"] == "OhMyTask test email"
 assert http("dart/mail/test", {"to": "boss@example.com"}, ali)[0] == 403
+assert http("me/email", {"email": "nope"}, ali)[0] == 400                                # everyone sets their own address
+assert http("me/email", {"email": "ali.h@example.com"}, ali)[0] == 200 and http("me", cookie=ali)[1]["email"] == "ali.h@example.com"
+assert http("me/email", {"email": "ali@example.com"}, ali)[0] == 200
 
 # remarks: dated notes on a task; "close with a remark"; the bell tells the other side, never the person who did it
 p0 = http("dart/poll", cookie=ali)[1]

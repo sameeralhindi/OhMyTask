@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse, unquote
 import mailer, tasks
 
 APP = "OhMyTask"
-VERSION = "2026.12.14.01"     # bump on every release (date + number); a newer exe replaces an older running copy
+VERSION = "2026.12.14.02"     # bump on every release (date + number); a newer exe replaces an older running copy
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))   # database lives here
 ASSETS = getattr(sys, "_MEIPASS", HERE)                                                             # bundled page + logo
@@ -166,7 +166,8 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/me":
             with self.db() as c:
                 setup = not c.execute("SELECT 1 FROM users").fetchone()
-            return self.send(dict(user=user, role=role, setup=setup, local=self.loopback(), version=VERSION, frozen=FROZEN))
+                email = (c.execute("SELECT COALESCE(email,'') FROM users WHERE name=?", (user,)).fetchone() or [""])[0] if user else ""
+            return self.send(dict(user=user, role=role, setup=setup, email=email, local=self.loopback(), version=VERSION, frozen=FROZEN))
         if not user:
             return self.send({"error": "please sign in"}, 401)
         with self.db() as c:
@@ -347,6 +348,13 @@ class H(BaseHTTPRequestHandler):
                     return self.send({"error": f"new password needs at least {MIN_PW} characters"}, 400)
                 set_user(c, user, str(body["new"]), role)
                 c.execute("DELETE FROM sessions WHERE user=? AND token<>?", (user, self.token()))
+                return self.send({"ok": True})
+            if u.path == "/api/me/email":            # everyone keeps their own address for task emails
+                try:
+                    email = mailer.check_address(body.get("email"))
+                except ValueError as e:
+                    return self.send({"error": str(e)}, 400)
+                c.execute("UPDATE users SET email=? WHERE name=?", (email, user))
                 return self.send({"ok": True})
             if u.path.startswith("/api/dart/"):
                 return self.dart("POST", u.path, {}, body, user, role, c)

@@ -36,6 +36,7 @@ OhMyTask is a small task tracker for a team and its manager, built first for tec
 - **Always up to date:** pages refresh by themselves every 15 seconds, so nobody has to press refresh.
 - **Weeks start on Sunday** in the calendar and the "This week" filter.
 - **Email when you give someone a task:** tick *Send an email to the employee* on the task form, and they get the task details and a link to OhMyTask. It works with your company mail server, Office 365 or Gmail (Settings > Email notifications, with a test button). Turn on *Also email every update* to send each notification by email too.
+- **Settings for everyone:** employees have their own Settings page to save their email address, change their password and pick light or dark mode.
 - **Accounts:** the first account is the manager, created on the server PC. Managers add people with their email address, reset passwords and give manager rights.
 - **Updates from the browser:** a manager uploads a new exe and OhMyTask restarts itself with all data kept. The version is in the footer and the About box.
 - Right-click menus on every task and calendar day, and light and dark mode.

@@ -235,7 +235,7 @@ const rangeText=()=>R.from===R.to?nice(R.from):`${nice(R.from)} – ${nice(R.to)
 
 // ---------- start / sign-in ----------
 const NAV={mgr:[['dash','chart','Overview'],['board','board','Team tasks'],['cal','cal','Calendar'],['report','report','Reports'],['team','team','Team'],['settings','gear','Settings']],
- emp:[['myday','sun','My day'],['mytasks','tasks','My tasks'],['cal','cal','Calendar'],['report','report','My report']]};
+ emp:[['myday','sun','My day'],['mytasks','tasks','My tasks'],['cal','cal','Calendar'],['report','report','My report'],['mysettings','gear','Settings']]};
 async function start(){ME=await api('me');
  if(!ME.user)return signIn();
  META=await api('dart/meta');MGR=ME.role==='manager';const r=MGR?'mgr':'emp';document.body.classList.add(r);
@@ -266,7 +266,7 @@ async function tick(){let p;try{p=await api('dart/poll')}catch(e){return}
 const openBell=run(async e=>{e.stopPropagation();const r=$('#bell').getBoundingClientRect(), n=await api('dart/notes');
  openCtx(r.left-300,r.bottom+6,`<div class="lbl">Notifications</div>${n.items.map(x=>`<button class="${x.seen?'':'new'}" onclick="closeCtx();editItem(${x.item_id})">${esc(x.text)}<small>${when(x.created)}</small></button>`).join('')||'<div class="mute small" style="padding:10px">Nothing yet. You will see new tasks, updates and remarks here.</div>'}`);
  $('#ctx').classList.add('notes');if(n.unread){await api('dart/notes/seen',{});drawBell(0)}});
-function show(v){view=v;closeCtx();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));run({dash,board,report,team,myday,mytasks,cal,settings}[v])()}
+function show(v){view=v;closeCtx();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));run({dash,board,report,team,myday,mytasks,cal,settings,mysettings}[v])()}
 const refresh=()=>show(view);
 
 // ---------- dialog ----------
@@ -630,6 +630,18 @@ const removePerson=run(async n=>{if(!confirm(`Remove ${n}? Their past work stays
 let TYPES=null;
 let COS=[], PLS=[];
 let MAIL={};
+// ---------- employee: settings (their own account) ----------
+async function mysettings(){const dark=document.documentElement.dataset.theme==='dark';
+ $('#view').innerHTML=`<h2>Settings</h2><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+  <div class="card"><h3>${ic('user')} My account</h3><p><b>${esc(ME.user)}</b> <span class="mute small">· employee</span></p>
+   <label class="small mute" for="me-email">My email (task updates are sent here when your manager turns emails on)</label>
+   <div class="row" style="margin-top:4px"><input id="me-email" type="email" value="${esc(ME.email||'')}" placeholder="name@company.com" style="flex:1"><button class="pri" onclick="saveMyEmail()">Save</button></div>
+   <div class="row" style="margin-top:14px"><button onclick="changePw()">Change my password</button></div></div>
+  <div class="card"><h3>${ic('bell')} Notifications</h3><p class="small">The bell next to your name turns red when your manager gives you a task, changes a due date or adds a remark. Click it to see what's new.</p>
+   <p class="small mute">Pages refresh by themselves every 15 seconds.</p></div>
+  <div class="card"><h3>${ic(dark?'moon':'sun')} Appearance</h3><div class="row"><button class="${dark?'':'pri'}" onclick="setTheme('light');show('mysettings')">${ic('sun')} Light</button><button class="${dark?'pri':''}" onclick="setTheme('dark');show('mysettings')">${ic('moon')} Dark</button></div></div>
+  <div class="card"><h3>${ic('info')} About</h3>${aboutHtml()}</div></div>`}
+const saveMyEmail=run(async()=>{const e=$('#me-email').value.trim();await api('me/email',{email:e});ME.email=e;toast(e?'Email saved':'Email removed',1)});
 async function settings(){const [ty,cos,pls,mail]=await Promise.all([api('dart/types'),api('dart/companies'),api('dart/places'),api('dart/mail')]);TYPES=ty.map(n=>({name:n,was:n}));COS=cos;PLS=pls;MAIL=mail;
  const btns=(kind,n)=>`<td style="white-space:nowrap;text-align:right"><button class="sm" data-n="${esc(n)}" onclick="${kind==='companies'?'editCompany':'editPlace'}(this.dataset.n)" aria-label="Edit ${esc(n)}">${ic('edit')}</button> <button class="sm del" data-n="${esc(n)}" onclick="delSaved('${kind}',this.dataset.n)" aria-label="Remove ${esc(n)}">${ic('trash')}</button></td>`;
  $('#view').innerHTML=`<h2>Settings</h2><div class="setg">
