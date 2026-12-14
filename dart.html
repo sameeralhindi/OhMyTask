@@ -210,7 +210,20 @@ const weekStart=d=>addDays(d,-d.getDay());   // weeks run Sunday to Saturday (Sa
 let ME={}, META={}, MGR=false, view='', R=null, PERSON='', BOARDQ={q:'',kind:'',status:''}, BOARDMODE='table', SORT={k:'id',d:-1}, CAL=new Date(), SELDAY=null;
 
 // theme: light by default, the choice is remembered on this computer
-function setTheme(t){document.documentElement.dataset.theme=t;$('#theme').innerHTML=t==='dark'?ic('sun')+' Light':ic('moon')+' Dark';try{localStorage.setItem('dart-theme',t)}catch(e){}}
+const COLORS={'':['Standard'],blue:['Navy',['#2f5597','#d9e1f2','#1f4e78'],['#6f9be0','#1d2b45','#132f4a']],green:['Green',['#217346','#dcefe3','#185c37'],['#4cbf7f','#15301f','#0f3a22']],
+ teal:['Teal',['#0f766e','#d5f0ec','#115e59'],['#2dd4bf','#0f2f2c','#0b3b37']],purple:['Purple',['#6d28d9','#ece4fb','#4c1d95'],['#a78bfa','#26193f','#2e1065']],
+ maroon:['Maroon',['#9f1239','#fbe1e8','#7f1d1d'],['#fb7185','#3a1520','#4c0519']],orange:['Orange',['#c2410c','#fde8dc','#9a3412'],['#fb923c','#3a2012','#431407']],
+ grey:['Graphite',['#475569','#e2e8f0','#334155'],['#94a3b8','#1f2937','#1e293b']],black:['Black',['#262626','#e5e5e5','#171717'],['#a3a3a3','#262626','#0a0a0a']]};
+const colorKey=()=>'dart-color-'+(ME.user||'').toLowerCase();
+function applyColor(){let k='';try{k=localStorage.getItem(colorKey())||''}catch(e){}const c=COLORS[k], b=document.body.style;
+ if(!c||!c[1]){['--acc','--acc2','--hdr'].forEach(v=>b.removeProperty(v));return}
+ const v=c[document.documentElement.dataset.theme==='dark'?2:1];b.setProperty('--acc',v[0]);b.setProperty('--acc2',v[1]);b.setProperty('--hdr',v[2])}
+function setColor(k){try{localStorage.setItem(colorKey(),k)}catch(e){}applyColor();show(view)}
+const colorCard=()=>{let cur='';try{cur=localStorage.getItem(colorKey())||''}catch(e){}const dark=document.documentElement.dataset.theme==='dark';
+ return `<div class="card"><h3>${ic('gear')} Colours</h3><p class="help">Pick the colour of your bar and buttons. It's saved for you on this computer.</p>
+  <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(COLORS).map(([k,c])=>`<button class="${k===cur?'pri':''}" onclick="setColor('${k}')" aria-pressed="${k===cur}"><span class="swatch" style="display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;background:${c[1]?c[1][2]:(MGR?'#1f4e78':'#185c37')}"></span> ${c[0]}</button>`).join('')}</div>
+  <div class="row" style="margin-top:12px"><span class="small mute">Mode:</span><button class="${dark?'':'pri'}" onclick="setTheme('light');show(view)">${ic('sun')} Light</button><button class="${dark?'pri':''}" onclick="setTheme('dark');show(view)">${ic('moon')} Dark</button></div></div>`};
+function setTheme(t){document.documentElement.dataset.theme=t;applyColor();$('#theme').innerHTML=t==='dark'?ic('sun')+' Light':ic('moon')+' Dark';try{localStorage.setItem('dart-theme',t)}catch(e){}}
 try{document.documentElement.dataset.theme=localStorage.getItem('dart-theme')||'light'}catch(e){}
 
 async function api(u,b){const r=await fetch('/api/'+u,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
@@ -239,7 +252,7 @@ const NAV={mgr:[['dash','chart','Overview'],['board','board','Team tasks'],['cal
 async function start(){ME=await api('me');
  if(!ME.user)return signIn();
  META=await api('dart/meta');MGR=ME.role==='manager';const r=MGR?'mgr':'emp';document.body.classList.add(r);
- $('#hdr').hidden=false;$('#role').textContent=MGR?'Manager console':'My workspace';$('#who').textContent=ME.user;$('#bell').onclick=openBell;drawBell(0);tick();setInterval(tick,15000);$('#orgname').textContent=META.org;drawFoot();
+ $('#hdr').hidden=false;$('#role').textContent=MGR?'Manager console':'My workspace';$('#who').textContent=ME.user;$('#bell').onclick=openBell;applyColor();drawBell(0);tick();setInterval(tick,15000);$('#orgname').textContent=META.org;drawFoot();
  $('#nav').innerHTML=NAV[r].map(([v,i,t])=>`<button data-v="${v}">${ic(i)} ${t}</button>`).join('');
  document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
  $('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');setTheme(document.documentElement.dataset.theme);
@@ -638,9 +651,15 @@ async function mysettings(){const dark=document.documentElement.dataset.theme===
    <div class="row" style="margin-top:4px"><input id="me-email" type="email" value="${esc(ME.email||'')}" placeholder="name@company.com" style="flex:1"><button class="pri" onclick="saveMyEmail()">Save</button></div>
    <div class="row" style="margin-top:14px"><button onclick="changePw()">Change my password</button></div></div>
   <div class="card"><h3>${ic('bell')} Notifications</h3><p class="small">The bell next to your name turns red when your manager gives you a task, changes a due date or adds a remark. Click it to see what's new.</p>
-   <p class="small mute">Pages refresh by themselves every 15 seconds.</p></div>
-  <div class="card"><h3>${ic(dark?'moon':'sun')} Appearance</h3><div class="row"><button class="${dark?'':'pri'}" onclick="setTheme('light');show('mysettings')">${ic('sun')} Light</button><button class="${dark?'pri':''}" onclick="setTheme('dark');show('mysettings')">${ic('moon')} Dark</button></div></div>
+   <p class="small mute">Pages refresh by themselves every 15 seconds.</p>
+   <h3 style="margin-top:14px">${ic('report')} Emails</h3>
+   <p class="small">${!META.mail?`<b class="late">Off.</b> Email isn't set up yet. Your manager sets it up in <b>Settings &gt; Email notifications</b>.`
+    :!META.mail_updates?`<b>Only new tasks.</b> You get an email when your manager ticks "send an email" on a task. For every update by email, your manager can turn on <b>Also email every update</b>.`
+    :`<b style="color:var(--ok)">On.</b> You get an email for every new task, update and remark that concerns you, sent to the address in My account.`}</p>
+   <button onclick="testMyEmail()" ${META.mail?'':'disabled'}>Send me a test email</button></div>
+  ${colorCard()}
   <div class="card"><h3>${ic('info')} About</h3>${aboutHtml()}</div></div>`}
+const testMyEmail=run(async()=>{const r=await api('dart/mail/me',{});toast('Test email sent to '+r.to+'. Check your inbox (and junk folder).',1)});
 const saveMyEmail=run(async()=>{const e=$('#me-email').value.trim();await api('me/email',{email:e});ME.email=e;toast(e?'Email saved':'Email removed',1)});
 async function settings(){const [ty,cos,pls,mail]=await Promise.all([api('dart/types'),api('dart/companies'),api('dart/places'),api('dart/mail')]);TYPES=ty.map(n=>({name:n,was:n}));COS=cos;PLS=pls;MAIL=mail;
  const btns=(kind,n)=>`<td style="white-space:nowrap;text-align:right"><button class="sm" data-n="${esc(n)}" onclick="${kind==='companies'?'editCompany':'editPlace'}(this.dataset.n)" aria-label="Edit ${esc(n)}">${ic('edit')}</button> <button class="sm del" data-n="${esc(n)}" onclick="delSaved('${kind}',this.dataset.n)" aria-label="Remove ${esc(n)}">${ic('trash')}</button></td>`;
@@ -664,7 +683,7 @@ async function settings(){const [ty,cos,pls,mail]=await Promise.all([api('dart/t
    <p class="help">Pick the new <b>OhMyTask.exe</b> and click <b>Upload and restart</b>. It's back in a few seconds with every task, person and setting kept.</p>
    ${ME.frozen?'':'<p class="mute small">This copy runs from source (python dart.py), so uploads are refused here: replace the files by hand.</p>'}
    <div class="row"><input type="file" id="upf" accept=".exe" style="flex:1" aria-label="OhMyTask.exe"><button class="pri" id="upgo" disabled>Upload and restart</button></div><div id="upmsg" class="small" style="margin-top:8px"></div></div>
-  <div class="card"><h3>${ic('report')} Email notifications</h3><p class="help">So a manager can email an employee when giving them a task. Use your company's mail server or Office 365 (smtp.office365.com, 587, STARTTLS) or Gmail (smtp.gmail.com, 587, STARTTLS, with an app password). Add each person's email in <b>Team</b>.</p>
+  <div class="card"><h3>${ic('report')} Email notifications</h3><p class="help"><b>How it works:</b> OhMyTask sends emails through a mail account you own, like any email program. 1) Fill in that account below and Save. 2) Press <b>Send a test email</b>. 3) Make sure each person has an email address (in <b>Team</b>, or they add it in their own Settings). 4) Tick <b>Also email every update</b> if you want more than the new-task email.<br> Use your company's mail server or Office 365 (smtp.office365.com, 587, STARTTLS) or Gmail (smtp.gmail.com, 587, STARTTLS, with an app password). Add each person's email in <b>Team</b>.</p>
    <div class="f2" id="mailf"><div><label class="small mute">Mail server</label><input id="m-host" value="${esc(MAIL.smtp_host)}" placeholder="smtp.office365.com" style="width:100%"></div>
    <div><label class="small mute">Port and security</label><div class="row" style="flex-wrap:nowrap"><input id="m-port" value="${esc(MAIL.smtp_port)}" placeholder="587" style="width:80px">
     <select id="m-sec" aria-label="Security">${[['starttls','STARTTLS'],['ssl','SSL/TLS'],['none','None']].map(([k,t])=>`<option value="${k}" ${(MAIL.smtp_security||'starttls')===k?'selected':''}>${t}</option>`).join('')}</select></div></div>
@@ -673,7 +692,7 @@ async function settings(){const [ty,cos,pls,mail]=await Promise.all([api('dart/t
    <div style="grid-column:1/-1"><label class="small mute">Send from (email address)</label><input id="m-from" value="${esc(MAIL.smtp_from)}" placeholder="tasks@company.com" style="width:100%"></div>
    <div style="grid-column:1/-1"><label class="ckl"><input type="checkbox" id="m-upd" ${MAIL.mail_updates==='1'?'checked':''}>Also email every update: new tasks, started / completed, remarks and due dates (to whoever it concerns, if they have an email in Team)</label></div></div>
    <div class="row" style="margin-top:12px"><span class="small ${MAIL.ready?'':'mute'}">${MAIL.ready?ic('check')+' Ready':'Not set up yet'}</span><span class="sp"></span><button onclick="testMail()">Send a test email</button><button class="pri" onclick="saveMail()">Save</button></div></div>
-  <div class="card"><h3>${ic('info')} About</h3>${aboutHtml()}</div></div>`;
+  ${colorCard()}<div class="card"><h3>${ic('info')} About</h3>${aboutHtml()}</div></div>`;
  drawTypes();
  $('#xf').onchange=run(()=>importXlsx(true));
  $('#upf').onchange=()=>$('#upgo').disabled=!$('#upf').files[0];

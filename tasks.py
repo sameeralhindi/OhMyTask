@@ -538,7 +538,13 @@ def import_xlsx(c, data, user, dry=True):
 def route(c, method, p, q, b, user, manager):
     if p == ["meta"]:
         return dict(kinds=types(c), statuses=STATUSES, priorities=PRIORITIES, people=people(c) if manager else [user], org=org(c),
-                    mail=mailer.public(c)["ready"])
+                    mail=mailer.public(c)["ready"], mail_updates=setting(c, "mail_updates") == "1")
+    if p == ["mail", "me"] and method == "POST":         # anyone: a test email to their own saved address
+        to = (c.execute("SELECT COALESCE(email,'') FROM users WHERE name=?", (user,)).fetchone() or [""])[0]
+        if not to:
+            raise ValueError("save your email address first")
+        mailer.send(c, to, "OhMyTask test email", f"Hello {user},\n\nThis is a test from OhMyTask ({org(c)}). Task emails will reach you at this address.\n")
+        return {"ok": True, "to": to}
     if p[:1] == ["mail"]:
         if not manager:
             raise PermissionError("only a manager can change the email settings")

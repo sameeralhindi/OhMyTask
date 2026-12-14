@@ -355,6 +355,9 @@ for _ in range(50):
     if len(SENT) > n: break
     time.sleep(0.05)
 assert SENT[-1]["To"] == "ali@example.com" and f"Sara reopened TSK-{rm:03d}" in SENT[-1]["Subject"], [m["Subject"] for m in SENT[n:]]
+assert http("dart/mail/me", {}, ali)[1]["to"] == "ali@example.com" and SENT[-1]["To"] == "ali@example.com"   # anyone: test to own address
+assert "save your email" in http("dart/mail/me", {}, boss)[1]["error"]
+assert http("dart/meta", cookie=ali)[1]["mail_updates"] is True
 
 # updates: managers only, and a copy running from source refuses them
 assert http("update/upload", cookie=ali, ctype="application/octet-stream", raw=b"MZ" + b"0" * 2_000_000)[0] == 403
