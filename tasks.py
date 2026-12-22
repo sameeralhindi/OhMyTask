@@ -317,8 +317,9 @@ def add_remark(c, iid, b, user, manager):
     return {"ok": True}
 
 
-def notes(c, user):
-    rows = [dict(r) for r in c.execute("SELECT id, text, item_id, actor, created, seen FROM dart_notes WHERE user=? ORDER BY id DESC LIMIT 40", (user,))]
+def notes(c, user, limit):
+    # shortcut: the tab filters in the browser, up to 2000 notices of the two months kept; filter here if a team outgrows that
+    rows = [dict(r) for r in c.execute("SELECT id, text, item_id, actor, created, seen FROM dart_notes WHERE user=? ORDER BY id DESC LIMIT ?", (user, limit))]
     return {"items": rows, **poll(c, user)}
 
 
@@ -596,9 +597,13 @@ def route(c, method, p, q, b, user, manager):
     if p == ["poll"]:
         return poll(c, user)
     if p == ["notes"]:
-        return notes(c, user)
+        return notes(c, user, 8 if q.get("recent") else 2000)
     if p == ["notes", "seen"] and method == "POST":
-        c.execute("UPDATE dart_notes SET seen=1 WHERE user=? AND seen=0", (user,))
+        ids = b.get("ids")                                # only these, or everything when none are named
+        if ids is None:
+            c.execute("UPDATE dart_notes SET seen=1 WHERE user=? AND seen=0", (user,))
+        else:
+            c.executemany("UPDATE dart_notes SET seen=1 WHERE user=? AND id=?", [(user, int(i)) for i in ids])
         c.execute("DELETE FROM dart_notes WHERE user=? AND created<?", (user, time.time() - 60 * 86400))   # keep two months
-        return {"ok": True}
+        return poll(c, user)
     return None

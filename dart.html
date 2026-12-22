@@ -92,7 +92,7 @@ select:hover{border-color:var(--acc)}
 /* right-click menu */
 #bell{position:relative;padding:5px 9px}#bell .ic{width:17px;height:17px}#bell b{position:absolute;top:-7px;right:-7px;background:#e81123;color:#fff;border-radius:9px;font-size:11px;min-width:18px;line-height:18px;padding:0 4px;text-align:center;border:2px solid var(--hdr)}
 #bell.on{background:#e81123;border-color:#ff6b6b;animation:ring 1.6s ease-in-out 2}@keyframes ring{0%,100%{transform:none}20%{transform:rotate(-12deg)}40%{transform:rotate(10deg)}60%{transform:rotate(-6deg)}}
-#ctx.notes{width:min(380px,92vw);max-height:70vh;overflow:auto}#ctx.notes button{display:block;line-height:1.35}#ctx.notes button.new{background:var(--acc2);font-weight:600}#ctx.notes small{display:block;color:var(--mute);font-weight:400}
+#ctx.notes{width:min(380px,92vw);max-height:70vh;overflow:auto}#ctx.notes button{display:block;line-height:1.35}#ctx.notes button.new{background:var(--acc2);font-weight:600}.nnew td{font-weight:700}.nnew td:first-child{box-shadow:inset 3px 0 0 #e81123}#ctx.notes small{display:block;color:var(--mute);font-weight:400}
 .rlog{border:1px solid var(--line);border-radius:4px;max-height:190px;overflow:auto;background:var(--line2)}.rlog div{padding:6px 10px;border-bottom:1px solid var(--line)}.rlog div:last-child{border:0}.rlog small{color:var(--mute)}
 .rmk{color:var(--acc)}
 #ctx{position:fixed;z-index:25;background:var(--pane);border:1px solid var(--line);border-radius:4px;box-shadow:0 8px 28px #0003;padding:5px;min-width:220px;display:none}
@@ -257,8 +257,8 @@ function rangeBar(redraw,noPerson){const ps=['today','yesterday','week','d7','mo
 const rangeText=()=>R.from===R.to?nice(R.from):`${nice(R.from)} – ${nice(R.to)}`;
 
 // ---------- start / sign-in ----------
-const NAV={mgr:[['dash','chart','Overview'],['board','board','Team tasks'],['cal','cal','Calendar'],['report','report','Reports'],['team','team','Team'],['settings','gear','Settings']],
- emp:[['myday','sun','My day'],['mytasks','tasks','My tasks'],['cal','cal','Calendar'],['report','report','My report'],['mysettings','gear','Settings']]};
+const NAV={mgr:[['dash','chart','Overview'],['board','board','Team tasks'],['cal','cal','Calendar'],['notes','bell','Notifications'],['report','report','Reports'],['team','team','Team'],['settings','gear','Settings']],
+ emp:[['myday','sun','My day'],['mytasks','tasks','My tasks'],['cal','cal','Calendar'],['notes','bell','Notifications'],['report','report','My report'],['mysettings','gear','Settings']]};
 async function start(){ME=await api('me');
  if(!ME.user)return signIn();
  META=await api('dart/meta');MGR=ME.role==='manager';const r=MGR?'mgr':'emp';document.body.classList.add(r);
@@ -286,10 +286,34 @@ const busy=()=>{const a=document.activeElement;return $('#dlg').open||($('#ctx')
 async function tick(){let p;try{p=await api('dart/poll')}catch(e){return}
  if(p.unread!==UNREAD)drawBell(p.unread);
  if(STAMP&&p.stamp!==STAMP){if(busy())return;refresh()}STAMP=p.stamp}
-const openBell=run(async e=>{e.stopPropagation();const r=$('#bell').getBoundingClientRect(), n=await api('dart/notes');
- openCtx(r.left-300,r.bottom+6,`<div class="lbl">Notifications</div>${n.items.map(x=>`<button class="${x.seen?'':'new'}" onclick="closeCtx();editItem(${x.item_id})">${esc(x.text)}<small>${when(x.created)}</small></button>`).join('')||'<div class="mute small" style="padding:10px">Nothing yet. You will see new tasks, updates and remarks here.</div>'}`,'notes');
- if(n.unread){await api('dart/notes/seen',{});drawBell(0)}});
-function show(v){view=v;closeCtx();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));run({dash,board,report,team,myday,mytasks,cal,settings,mysettings}[v])()}
+// the bell: the latest few only (those get marked read); everything else is in the Notifications tab
+const openBell=run(async e=>{e.stopPropagation();const r=$('#bell').getBoundingClientRect(), n=await api('dart/notes?recent=1'), fresh=n.items.filter(x=>!x.seen).map(x=>x.id);
+ openCtx(r.left-300,r.bottom+6,`<div class="lbl">Latest notifications</div>${n.items.map(x=>`<button class="${x.seen?'':'new'}" onclick="closeCtx();editItem(${x.item_id})">${esc(x.text)}<small>${when(x.created)}</small></button>`).join('')||'<div class="mute small" style="padding:10px">Nothing yet. You will see new tasks, updates and remarks here.</div>'}
+  <hr><button style="text-align:center;font-weight:600;color:var(--acc)" onclick="show('notes')">See all notifications${n.unread>fresh.length?` (${n.unread-fresh.length} more unread)`:''}</button>`,'notes');
+ if(fresh.length)drawBell((await api('dart/notes/seen',{ids:fresh})).unread)});
+
+// ---------- notifications tab ----------
+const NKIND=[['','Everything'],['gave','New tasks',/^ (gave you|added) /],['started','Started',/^ started /],['completed','Completed',/^ completed /],['reopened','Reopened',/^ reopened /],['remark','Remarks',/^ on TSK-/],['due','Due dates',/^ set the due date /]];
+let NOTES=[], NF={q:'',kind:'',who:'',days:'',unread:false};
+const noteKind=x=>{const t=x.text.slice((x.actor||'').length);return (NKIND.find(k=>k[2]&&k[2].test(t))||NKIND[5])[0]};
+async function notes(){const n=await api('dart/notes');NOTES=n.items;drawBell(n.unread);const who=[...new Set(NOTES.map(x=>x.actor))].sort();if(!who.includes(NF.who))NF.who='';
+ const opt=(a,v)=>a.map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('');
+ $('#view').innerHTML=`<div class="row" style="margin-bottom:10px"><h2 style="margin:0">Notifications</h2><span class="sp"></span><button onclick="readAll()" ${n.unread?'':'disabled'}>${ic('check')} Mark all as read</button></div>
+  <div class="row" style="margin-bottom:10px"><input id="nq" placeholder="Search: task ID, name, remark…" value="${esc(NF.q)}" style="flex:1;min-width:200px" aria-label="Search">
+   <select id="nk" aria-label="What happened">${opt(NKIND,NF.kind)}</select>
+   <select id="nw" aria-label="Person">${opt([['','Everyone'],...who.map(w=>[w,w])],NF.who)}</select>
+   <select id="nd" aria-label="Period">${opt([['','Any time'],['0','Today'],['6','Last 7 days'],['29','Last 30 days']],NF.days)}</select>
+   <label class="ckl"><input type="checkbox" id="nu" ${NF.unread?'checked':''}>Unread only</label></div><div id="nlist"></div>`;
+ for(const [id,k] of [['nk','kind'],['nw','who'],['nd','days']])$('#'+id).onchange=e=>{NF[k]=e.target.value;drawNotes()};
+ $('#nq').oninput=e=>{NF.q=e.target.value;drawNotes()};$('#nu').onchange=e=>{NF.unread=e.target.checked;drawNotes()};drawNotes()}
+function drawNotes(){const q=NF.q.trim().toLowerCase(), from=NF.days===''?0:new Date(iso(addDays(new Date(),-NF.days))+'T00:00').getTime()/1000;
+ const a=NOTES.filter(x=>(!q||x.text.toLowerCase().includes(q))&&(!NF.kind||noteKind(x)===NF.kind)&&(!NF.who||x.actor===NF.who)&&x.created>=from&&(!NF.unread||!x.seen));
+ $('#nlist').innerHTML=(a.length?`<div class="xlwrap"><table class="xl"><thead><tr><th>When</th><th>Who</th><th>Type</th><th>Notification</th></tr></thead><tbody>${a.map(x=>`<tr class="${x.seen?'':'nnew'}" onclick="openNote(${x.id})"><td><span class="dt">${when(x.created)}</span></td><td>${esc(x.actor)}</td><td>${NKIND.find(k=>k[0]===noteKind(x))[1]}</td><td>${esc(x.text)}</td></tr>`).join('')}</tbody></table></div>`
+  :`<div class="card empty">${NOTES.length?'No notifications match these filters.':'Nothing yet. You will see new tasks, updates and remarks here.'}</div>`)
+  +`<p class="mute small" style="margin-top:8px">${a.length} of ${NOTES.length} notification${NOTES.length===1?'':'s'}. Unread ones are bold. Click one to open its task. Kept for two months.</p>`}
+const openNote=run(async id=>{const x=NOTES.find(n=>n.id===id);if(!x.seen){x.seen=1;drawNotes();drawBell((await api('dart/notes/seen',{ids:[id]})).unread)}await editItem(x.item_id)});
+const readAll=run(async()=>{drawBell((await api('dart/notes/seen',{})).unread);refresh()});
+function show(v){view=v;closeCtx();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));run({dash,board,report,team,myday,mytasks,cal,notes,settings,mysettings}[v])()}
 const refresh=()=>show(view);
 
 // ---------- dialog ----------

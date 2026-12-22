@@ -347,6 +347,16 @@ assert http("dart/notes/seen", {}, boss)[0] == 200 and http("dart/poll", cookie=
 assert http("dart/poll", cookie=ali)[1]["unread"] == p1["unread"]                       # nothing for Ali's own remark
 assert http(f"dart/items/{rm}/remarks", {"text": "Called again, fixed"}, boss)[0] == 200
 assert http("dart/notes", cookie=ali)[1]["items"][0]["text"].startswith(f"Sara on TSK-{rm:03d}")
+# the bell gets the latest few and marks only those read; the Notifications tab gets them all
+http("dart/notes/seen", {}, ali)
+for k in range(12):
+    assert http(f"dart/items/{rm}/remarks", {"text": f"note {k}"}, boss)[0] == 200
+rec, every = http("dart/notes?recent=1", cookie=ali)[1], http("dart/notes", cookie=ali)[1]
+assert len(rec["items"]) == 8 and rec["items"][0]["text"].endswith("note 11") and len(every["items"]) > 12 and rec["unread"] == 12
+assert http("dart/notes/seen", {"ids": [x["id"] for x in rec["items"]]}, boss)[0] == 200 and http("dart/poll", cookie=ali)[1]["unread"] == 12   # not hers
+assert http("dart/notes/seen", {"ids": [x["id"] for x in rec["items"]]}, ali)[1]["unread"] == 4
+assert http("dart/notes/seen", {"ids": ["x"]}, ali)[0] == 400
+assert http("dart/notes/seen", {}, ali)[1]["unread"] == 0
 # with "email updates" on, each notice also goes by email (in the background)
 n = len(SENT)
 assert http("dart/mail", {"smtp_host": "smtp.example.com", "smtp_from": "tasks@example.com", "mail_updates": True}, boss)[1]["mail_updates"] == "1"
