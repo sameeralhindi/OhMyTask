@@ -287,8 +287,8 @@ async function tick(){let p;try{p=await api('dart/poll')}catch(e){return}
  if(p.unread!==UNREAD)drawBell(p.unread);
  if(STAMP&&p.stamp!==STAMP){if(busy())return;refresh()}STAMP=p.stamp}
 const openBell=run(async e=>{e.stopPropagation();const r=$('#bell').getBoundingClientRect(), n=await api('dart/notes');
- openCtx(r.left-300,r.bottom+6,`<div class="lbl">Notifications</div>${n.items.map(x=>`<button class="${x.seen?'':'new'}" onclick="closeCtx();editItem(${x.item_id})">${esc(x.text)}<small>${when(x.created)}</small></button>`).join('')||'<div class="mute small" style="padding:10px">Nothing yet. You will see new tasks, updates and remarks here.</div>'}`);
- $('#ctx').classList.add('notes');if(n.unread){await api('dart/notes/seen',{});drawBell(0)}});
+ openCtx(r.left-300,r.bottom+6,`<div class="lbl">Notifications</div>${n.items.map(x=>`<button class="${x.seen?'':'new'}" onclick="closeCtx();editItem(${x.item_id})">${esc(x.text)}<small>${when(x.created)}</small></button>`).join('')||'<div class="mute small" style="padding:10px">Nothing yet. You will see new tasks, updates and remarks here.</div>'}`,'notes');
+ if(n.unread){await api('dart/notes/seen',{});drawBell(0)}});
 function show(v){view=v;closeCtx();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));run({dash,board,report,team,myday,mytasks,cal,settings,mysettings}[v])()}
 const refresh=()=>show(view);
 
@@ -377,8 +377,8 @@ const copyItem=run(async id=>{closeCtx();const i=await api('dart/items/'+id), b=
 
 // ---------- right-click menu (works on any task anywhere, and on calendar days) ----------
 function closeCtx(){const m=$('#ctx');if(m)m.style.display='none'}
-function openCtx(x,y,html){const m=$('#ctx');m.classList.remove('notes');m.innerHTML=html;m.style.display='block';x=Math.max(8,x);m.style.display='block';
- m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+'px';(m.querySelector('button')||m).focus()}
+function openCtx(x,y,html,cls=''){const m=$('#ctx');m.className=cls;m.innerHTML=html;m.style.display='block';m.scrollTop=0;   // class first: it limits the size measured below
+ m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px';(m.querySelector('button')||m).focus()}
 document.addEventListener('contextmenu',e=>{const t=e.target.closest('[data-id]'), d=e.target.closest('[data-day]');
  if(!t&&!d||e.target.closest('dialog'))return;e.preventDefault();
  if(t){const id=+t.dataset.id, st=t.dataset.st, inD=n=>iso(addDays(new Date(),n));
@@ -398,7 +398,7 @@ document.addEventListener('contextmenu',e=>{const t=e.target.closest('[data-id]'
    <button onclick="closeCtx();SELDAY='${day}';cal()">${ic('list')} See this day</button>`)}});
 document.addEventListener('click',e=>{if(!e.target.closest('#ctx'))closeCtx()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCtx()});
-addEventListener('scroll',closeCtx,true);addEventListener('resize',closeCtx);
+addEventListener('scroll',e=>{if(e.target!==$('#ctx'))closeCtx()},true);addEventListener('resize',closeCtx);
 
 // ---------- shared pieces ----------
 function trow(i,showWho){const done=i.status==='done', late=isLate(i);
