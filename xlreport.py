@@ -132,6 +132,23 @@ def build(items, org, period, person, made_by, today):
         ws.cell(r, 6).number_format = "0%"
     row = ty_end + 2
 
+    groups = {}                                        # which customer and project the work was for
+    for t in items:
+        if t["customer"] or t["project"]:
+            groups.setdefault((t["customer"].lower(), t["project"].lower()), []).append(t)
+    if groups:
+        row = section(ws, row, "By customer and project")
+        rows = []
+        for g in sorted(groups.values(), key=lambda g: (g[0]["customer"].lower(), g[0]["project"].lower())):
+            gm = metrics(g, today)
+            rows.append([" · ".join(x for x in (g[0]["customer"], g[0]["project"]) if x), gm["total"], gm["done"], gm["open"], gm["late"], gm["rate"],
+                         len({t["assignee"].lower() for t in g})])
+        a, z = table(ws, row, 1, ["Customer · project", "Tasks", "Complete", "Open", "Overdue", "Completion", "Employees"], rows)
+        for r in range(a, z + 1):
+            ws.cell(r, 6).number_format = "0%"
+            ws.cell(r, 1).alignment = Alignment(wrap_text=True, vertical="top")
+        row = z + 2
+
     row = section(ws, row, "Task status")
     st_top, st_end = table(ws, row, 1, ["Status", "Tasks"], [[STATUS[k][0], count(k, items)] for k in STATUS] + [["Overdue", m["late"]]])
     row = st_end + 2
@@ -181,21 +198,21 @@ def build(items, org, period, person, made_by, today):
     # the task list, in the tracker's column order
     tl = wb.create_sheet("Tasks")
     head = ["Task ID", "Date", "Customer Name", "Task Type", "Assigned Employee", "Priority", "Due Date", "Status", "Remarks",
-            "Location", "Notes", "Started", "Completed"]
+            "Project", "Location", "Notes", "Started", "Completed"]
     for j, h in enumerate(head, 1):
         style(tl.cell(1, j, h), **HEAD)
     when = lambda v: datetime.fromtimestamp(v) if v else None
     for i, t in enumerate(sorted(items, key=lambda t: t["id"]), 2):     # Task ID order, like the tracker
         due = date.fromisoformat(t["due"]) if t["due"] else None
         vals = [f"TSK-{t['id']:03d}", when(t["created"]).date() if t["created"] else None, t["customer"], t["kind"], t["assignee"],
-                t["priority"].title(), due, STATUS.get(t["status"], (t["status"], "FFFFFF"))[0], t["title"], t["location"], t["notes"],
+                t["priority"].title(), due, STATUS.get(t["status"], (t["status"], "FFFFFF"))[0], t["title"], t["project"], t["location"], t["notes"],
                 when(t["started"]), when(t["done"])]
         for j, v in enumerate(vals, 1):
             c = style(tl.cell(i, j, safe(v)), border=BOX, fill=PatternFill("solid", fgColor=BAND if i % 2 else "FFFFFF"),
-                      alignment=Alignment(vertical="top", wrap_text=j in (9, 11)), font=Font(name="Calibri"))
+                      alignment=Alignment(vertical="top", wrap_text=j in (9, 10, 12)), font=Font(name="Calibri"))
             if j in (2, 7):
                 c.number_format = "dd-mmm-yyyy"
-            if j in (12, 13):
+            if j in (13, 14):
                 c.number_format = "dd-mmm-yyyy hh:mm"
         st = tl.cell(i, 8)
         st.fill = PatternFill("solid", fgColor=STATUS.get(t["status"], ("", "FFFFFF"))[1])
@@ -204,7 +221,7 @@ def build(items, org, period, person, made_by, today):
             tl.cell(i, 6).font = Font(bold=True, color="C00000", name="Calibri")
         if late(t):
             tl.cell(i, 7).font = Font(bold=True, color="C00000", name="Calibri")
-    for j, w in enumerate((10, 13, 20, 15, 20, 10, 13, 13, 36, 16, 30, 17, 17), 1):
+    for j, w in enumerate((10, 13, 20, 15, 20, 10, 13, 13, 36, 20, 16, 30, 17, 17), 1):
         tl.column_dimensions[get_column_letter(j)].width = w
     tl.freeze_panes = "A2"
     tl.auto_filter.ref = f"A1:{get_column_letter(len(head))}{max(1, len(items) + 1)}"

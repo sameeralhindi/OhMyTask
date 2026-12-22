@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 DEFAULT_TYPES = ("Meeting", "Installation", "Site-Survey", "Project/SLA", "Support Call")   # from the department's Excel tracker
 STATUSES = ("pending", "in_progress", "done")
 PRIORITIES = ("low", "medium", "high")
-FIELDS = ("kind", "title", "notes", "assignee", "status", "priority", "due", "customer", "location")
+FIELDS = ("kind", "title", "notes", "assignee", "status", "priority", "due", "customer", "project", "location")
 OLD_KINDS = {"visit": "Site-Survey", "call": "Support Call", "troubleshooting": "Support Call", "installation": "Installation",
              "maintenance": "Project/SLA", "meeting": "Meeting", "other": "Other"}     # DART's fixed types -> the department's
 
@@ -39,6 +39,8 @@ def init(c):
         c.execute("INSERT OR REPLACE INTO dart_settings VALUES('saved_seeded','1')")
     if "started" not in {r[1] for r in c.execute("PRAGMA table_info(dart_items)")}:
         c.execute("ALTER TABLE dart_items ADD COLUMN started REAL")       # when someone pressed Start
+    if "project" not in {r[1] for r in c.execute("PRAGMA table_info(dart_items)")}:
+        c.execute("ALTER TABLE dart_items ADD COLUMN project TEXT DEFAULT ''")   # which job for that customer
     # upgrade a DART database in place: old types, priorities and statuses become the department's words
     for old, new in OLD_KINDS.items():
         if c.execute("UPDATE dart_items SET kind=? WHERE kind=?", (new, old)).rowcount and new not in types(c):
@@ -87,6 +89,22 @@ def companies(c):
 def places(c):
     return [dict(r) for r in c.execute("""SELECT pl.name, (SELECT COUNT(*) FROM dart_items WHERE location=pl.name COLLATE NOCASE) tasks
                                           FROM dart_places pl ORDER BY tasks DESC, name COLLATE NOCASE""")]
+
+
+def projects(c):
+    """Every project name in use, with its customer: the list is simply what the tasks say."""
+    return [dict(r) for r in c.execute("""SELECT project name, customer, COUNT(*) tasks FROM dart_items WHERE project<>''
+                                          GROUP BY project COLLATE NOCASE, customer COLLATE NOCASE ORDER BY MAX(created) DESC""")]
+
+
+def rename_project(c, b):
+    """New name for a project on every task; a name that exists merges the two, an empty one takes the tasks out of the project."""
+    name = str(b.get("name") or "").strip()[:200]
+    n = c.execute("UPDATE dart_items SET project=?, updated=? WHERE project=? COLLATE NOCASE AND customer=? COLLATE NOCASE AND project<>''",
+                  (name, time.time(), str(b.get("was") or ""), str(b.get("customer") or ""))).rowcount
+    if not n:
+        raise ValueError("that project isn't on any task")
+    return {"ok": True, "tasks": n}
 
 
 def save_company(c, b):
@@ -225,6 +243,9 @@ def items(c, q, user, manager):
         sql, args = sql + " AND status=?", args + [q["status"]]
     if q.get("kind"):
         sql, args = sql + " AND kind=?", args + [q["kind"]]
+    for k in ("customer", "project"):
+        if q.get(k):
+            sql, args = sql + f" AND {k}=? COLLATE NOCASE", args + [q[k]]
     if q.get("from") or q.get("to"):                     # open items always show; finished ones only inside the range
         a = ts(day(q.get("from"), date.today()))
         z = ts(day(q.get("to"), date.today()) + timedelta(days=1))
@@ -233,9 +254,9 @@ def items(c, q, user, manager):
     if q.get("q"):
         like = f"%{q['q']}%"
         num = re.fullmatch(r"\s*(?:tsk-?)?0*(\d+)\s*", q["q"], re.I)     # "TSK-012" or "12" finds task 12
-        sql += (" AND (title LIKE ? OR notes LIKE ? OR customer LIKE ? OR location LIKE ? OR kind LIKE ? OR id=?"
+        sql += (" AND (title LIKE ? OR notes LIKE ? OR customer LIKE ? OR location LIKE ? OR kind LIKE ? OR project LIKE ? OR id=?"
                 " OR id IN (SELECT item_id FROM dart_remarks WHERE text LIKE ?))")
-        args += [like] * 5 + [int(num.group(1)) if num else -1, like]
+        args += [like] * 6 + [int(num.group(1)) if num else -1, like]
     # one order for every list: soonest deadline first, no deadline last, then oldest first (status/priority mixing made dates jump)
     sql += " ORDER BY CASE WHEN due='' THEN 1 ELSE 0 END, due, created, id"
     return [dict(r) for r in c.execute(sql, args)]
@@ -383,7 +404,7 @@ STATUS_WORD = {"pending": "Pending", "in_progress": "In-Progress", "done": "Comp
 def export_csv(c, q, user, manager):
     """Same columns as the department's Excel tracker first, then OhMyTask's extras."""
     head = ("Task ID", "Date", "Customer Name", "Task Type", "Assigned Employee", "Priority", "Due Date", "Status", "Remarks",
-            "Notes", "Location", "Added by", "Started", "Completed")
+            "Project", "Notes", "Location", "Added by", "Started", "Completed")
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(head)
@@ -392,7 +413,7 @@ def export_csv(c, q, user, manager):
     for r in items(c, q, user, manager):
         w.writerow([safe(v) for v in (f"TSK-{r['id']:03d}", t(r["created"], "%Y-%m-%d"), r["customer"], r["kind"], r["assignee"],
                                       r["priority"].title(), r["due"], STATUS_WORD.get(r["status"], r["status"]), r["title"],
-                                      r["notes"], r["location"], r["created_by"], t(r["started"]), t(r["done"]))])
+                                      r["project"], r["notes"], r["location"], r["created_by"], t(r["started"]), t(r["done"]))])
     return buf.getvalue().encode("utf-8-sig")       # BOM so Excel opens it with the right characters
 
 
@@ -402,7 +423,8 @@ NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 COLS = {"date": ("date", "start date", "created"), "customer": ("customer name", "customer", "company", "client"),
         "kind": ("task type", "type"), "assignee": ("assigned employee", "employee", "assigned to", "assignee"),
         "priority": ("priority",), "due": ("due date", "due", "deadline"), "status": ("status",),
-        "title": ("remarks", "task", "title", "description"), "notes": ("notes",), "location": ("location",)}
+        "title": ("remarks", "task", "title", "description"), "notes": ("notes",), "location": ("location",),
+        "project": ("project", "project name")}
 
 
 def read_xlsx(data):
@@ -517,12 +539,13 @@ def import_xlsx(c, data, user, dry=True):
         t = dict(kind=have_types[kind.lower()], customer=get_("customer")[:200], assignee=users.get(who.lower(), who)[:200],
                  status=status, priority=prio, due=due.isoformat() if due else "",
                  title=(get_("title") or f"{kind} for {get_('customer') or 'customer'}")[:200], notes=get_("notes")[:2000],
-                 location=get_("location")[:200], created_by=user, created=ts(made) + 9 * 3600, updated=time.time(),
+                 location=get_("location")[:200], project=get_("project")[:200], created_by=user, created=ts(made) + 9 * 3600, updated=time.time(),
                  started=ts(made) + 9 * 3600 if status == "in_progress" else None,
                  done=ts(due or made) + 17 * 3600 if status == "done" else None)
-        if c.execute("SELECT 1 FROM dart_items WHERE title=? AND customer=? AND assignee=? COLLATE NOCASE AND due=? AND kind=? AND created>=? AND created<?",
-                     (t["title"], t["customer"], t["assignee"], t["due"], t["kind"], ts(made), ts(made) + 86400)).fetchone() or \
-                any(all(a[k] == t[k] for k in ("title", "customer", "assignee", "due", "kind", "created")) for a in add):
+        if c.execute("SELECT 1 FROM dart_items WHERE title=? AND customer=? AND assignee=? COLLATE NOCASE AND due=? AND kind=? AND created>=? AND created<?"
+                     " AND (?='' OR project IN ('',?))",        # a project added here by hand later is still the same task
+                     (t["title"], t["customer"], t["assignee"], t["due"], t["kind"], ts(made), ts(made) + 86400, t["project"], t["project"])).fetchone() or \
+                any(all(a[k] == t[k] for k in ("title", "customer", "project", "assignee", "due", "kind", "created")) for a in add):
             dup += 1                                   # already imported (or exported from OhMyTask and brought back)
             continue
         add.append(t)
@@ -533,7 +556,7 @@ def import_xlsx(c, data, user, dry=True):
             remember(c, t["customer"], t["location"])
             c.execute(f"INSERT INTO dart_items({','.join(t)}) VALUES({','.join('?' * len(t))})", list(t.values()))
     return dict(rows=len(add) + dup + len(skipped), add=len(add), duplicates=dup, skipped=skipped[:20], new_types=new_types,
-                unknown_people=sorted(unknown), sample=[{k: t[k] for k in ("kind", "customer", "assignee", "status", "priority", "due", "title")} for t in add[:6]])
+                unknown_people=sorted(unknown), sample=[{k: t[k] for k in ("kind", "customer", "project", "assignee", "status", "priority", "due", "title")} for t in add[:6]])
 
 
 def route(c, method, p, q, b, user, manager):
@@ -572,6 +595,10 @@ def route(c, method, p, q, b, user, manager):
             c.execute(f"DELETE FROM dart_{p[0]} WHERE name=?", (str(b.get("name") or ""),))   # tasks keep the name they have
             return {"ok": True}
         return save_company(c, b) if p == ["companies"] else save_place(c, b)
+    if p == ["projects"] and method == "POST":
+        if not manager:
+            raise PermissionError("only a manager can rename a project")
+        return rename_project(c, b)
     if p == ["types"]:
         if method == "GET":
             return types(c)
@@ -589,7 +616,7 @@ def route(c, method, p, q, b, user, manager):
         if len(p) == 2:
             return dict(get(c, iid, user, manager), remarks=remarks(c, iid)) if method == "GET" else save(c, iid, b, user, manager)
     if p == ["suggest"]:                                # saved names, so people pick instead of retyping
-        return dict(customer=[r["name"] for r in companies(c)], location=[r["name"] for r in places(c)],
+        return dict(customer=[r["name"] for r in companies(c)], location=[r["name"] for r in places(c)], projects=projects(c),
                     title=[r[0] for r in c.execute(f"SELECT title FROM dart_items WHERE {visible(user, manager)[0]} GROUP BY title COLLATE NOCASE ORDER BY COUNT(*) DESC, MAX(created) DESC LIMIT 500", visible(user, manager)[1])],
                     companies={r["name"]: {k: r[k] for k in ("contact", "phone", "email", "location")} for r in companies(c)})
     if p == ["stats"]:

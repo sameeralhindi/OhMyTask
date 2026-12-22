@@ -196,6 +196,7 @@ function empBars(P){const max=Math.max(1,...P.map(p=>p.pend+p.prog+p.done));
   `<div class="legend"><span><i style="background:${STC.pending}"></i>Pending</span><span><i style="background:${STC.in_progress}"></i>In-Progress</span><span><i style="background:${STC.done}"></i>Complete</span></div>`}
 const stCount=list=>({pending:list.filter(i=>i.status==='pending').length,in_progress:list.filter(i=>i.status==='in_progress').length,done:list.filter(i=>i.status==='done').length});
 const stTiles=(c,late,doneLabel='Complete')=>`<div class="kpis">${kpi(c.pending,'Pending',STC.pending,'',ic('clock'))}${kpi(c.in_progress,'In-Progress',STC.in_progress,'',ic('progress'))}${kpi(c.done,doneLabel,STC.done,'',ic('check'))}${kpi(late,'Overdue','#c00000','',ic('alert'))}</div>`;
+const cuPr=i=>[i.customer,i.project].filter(Boolean).join(' · ');
 const tid=i=>'TSK-'+String(i.id).padStart(3,'0');
 const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
@@ -207,7 +208,7 @@ const when=t=>t?new Date(t*1000).toLocaleString(undefined,{day:'2-digit',month:'
 const byDone=a=>a.slice().sort((x,y)=>(y.done||0)-(x.done||0));   // completed work: newest first, everywhere
 const isOpen=i=>i.status==='pending'||i.status==='in_progress', isLate=i=>isOpen(i)&&i.due&&i.due<TODAY();
 const weekStart=d=>addDays(d,-d.getDay());   // weeks run Sunday to Saturday (Saudi Arabia)
-let ME={}, META={}, MGR=false, view='', R=null, PERSON='', BOARDQ={q:'',kind:'',status:''}, BOARDMODE='table', SORT={k:'id',d:-1}, CAL=new Date(), SELDAY=null;
+let ME={}, META={}, MGR=false, view='', R=null, PERSON='', BOARDQ={q:'',kind:'',status:'',customer:'',project:''}, BOARDMODE='table', SORT={k:'id',d:-1}, MYGROUP='due', CAL=new Date(), SELDAY=null;
 
 // theme: light by default, the choice is remembered on this computer
 const COLORS={'':['Standard'],blue:['Navy',['#2f5597','#d9e1f2','#1f4e78'],['#6f9be0','#1d2b45','#132f4a']],green:['Green',['#217346','#dcefe3','#185c37'],['#4cbf7f','#15301f','#0f3a22']],
@@ -318,18 +319,19 @@ const refresh=()=>show(view);
 
 // ---------- dialog ----------
 // Cancel is type=button so pressing Enter in a field saves instead of throwing the form away
-function ask(title,fields,extra='',lists={}){return new Promise(res=>{const f=$('#dlgf');
+function ask(title,fields,extra='',lists={},projects){return new Promise(res=>{const f=$('#dlgf');
  const inp=x=>x.options?`<select id="d-${x.k}">${x.options.map(o=>`<option value="${esc(o[0])}" ${o[0]==x.value?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`
   :x.type==='area'?`<textarea id="d-${x.k}" rows="3" placeholder="${esc(x.ph||'')}">${esc(x.value)}</textarea>`
   :`<input id="d-${x.k}" type="${x.type||'text'}" value="${esc(x.value)}" placeholder="${esc(x.ph||'')}" ${x.min!=null?`min="${x.min}"`:''} ${lists[x.k]?'autocomplete="off"':''}>`;
  f.innerHTML=`<h2>${esc(title)}</h2><div class="f2">`+fields.map(x=>`<div style="${x.wide?'grid-column:1/-1':''}">${x.type==='check'?`<label class="ckl"><input type="checkbox" id="d-${x.k}" ${x.value?'checked':''}>${esc(x.label)}</label>`:`<label for="d-${x.k}">${esc(x.label)}</label>${inp(x)}`}</div>`).join('')+
   `</div><div class="row" style="margin-top:16px">${extra}<span class="sp"></span><button type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button><button class="pri" value="ok">Save</button></div>`;
  const d=$('#dlg');d.onclose=()=>res(d.returnValue==='ok'?Object.fromEntries(fields.map(x=>{const e=$('#d-'+x.k);return [x.k,e.type==='checkbox'?e.checked:e.value]})):null);d.returnValue='';d.showModal();
+ if(projects)hookProject(lists.project,projects);
  for(const [k,a] of Object.entries(lists))combo($('#d-'+k),a,SUGICON[k]||'•',k==='title');
  const first=f.querySelector('#d-title');if(first)first.focus()})}
 
 // themed type-ahead: saved names, typed part highlighted, arrow keys + Enter, and a clear note when a name is new
-const SUGICON={customer:ic('building'),location:ic('visit'),title:ic('other')};
+const SUGICON={customer:ic('building'),location:ic('visit'),title:ic('other'),project:ic('board')};
 function combo(inp,items,icon,typingOnly){const box=document.createElement('div');box.className='sugg';box.id=inp.id+'-list';box.setAttribute('role','listbox');
  inp.parentNode.classList.add('combo');inp.after(box);
  for(const [k,v] of Object.entries({role:'combobox','aria-autocomplete':'list','aria-controls':box.id,'aria-expanded':'false'}))inp.setAttribute(k,v);
@@ -360,7 +362,7 @@ async function editItem(id,preset={}){
  const fields=[{k:'kind',label:'Task type',value:it.kind,options:[...(META.kinds.includes(it.kind)?META.kinds:[...META.kinds,it.kind]).map(k=>[k,k]),['__new','+ New type…']]},
   {k:'status',label:'Status',value:it.status,options:META.statuses.map(k=>[k,L(k)])},
   {k:'title',label:'Task (what needs doing?)',value:it.title,ph:'e.g. Router down at branch office',wide:1},
-  {k:'customer',label:'Customer',value:it.customer,ph:'Type to search saved customers'},{k:'location',label:'Location',value:it.location,ph:'Type to search saved places'},
+  {k:'customer',label:'Customer',value:it.customer,ph:'Type to search saved customers'},{k:'project',label:'Project (optional)',value:it.project,ph:'e.g. Branch network upgrade'},{k:'location',label:'Location',value:it.location,ph:'Type to search saved places'},
   ...(MGR?[{k:'assignee',label:'Assigned employee',value:it.assignee,options:ppl.map(p=>[p,p])}]:[]),
   {k:'priority',label:'Priority',value:it.priority,options:META.priorities.map(k=>[k,L(k)])},
   ...(MGR?[{k:'due',label:'Due date (optional)',value:it.due,type:'date'}]:[]),
@@ -370,7 +372,7 @@ async function editItem(id,preset={}){
  const canDel=id&&(MGR||it.created_by===ME.user);
  const times=id?[`added by ${esc(it.created_by)} ${when(it.created)}`,it.started?`started ${when(it.started)}`:'',it.done?`completed ${when(it.done)}`:'',!MGR&&it.due?`due ${nice(it.due)} (set by your manager)`:''].filter(Boolean).join(' · '):'';
  const pr=ask(id?'Edit '+tid(it):'New task',fields,(canDel?`<button type="button" class="del" onclick="delItem(${id})">Delete</button>`:'')+(times?`<span class="mute small" style="flex-basis:100%;order:-1">${times}</span>`:''),
-  {title:sug.title||[],customer:sug.customer||[],location:sug.location||[]});
+  {title:sug.title||[],customer:sug.customer||[],project:[],location:sug.location||[]},sug.projects||[]);
  hookForm(sug.companies||{});
  if(id&&it.remarks.length)$('#d-remark').closest('div').insertAdjacentHTML('beforebegin',`<div style="grid-column:1/-1"><label>Remarks so far (newest first)</label><div class="rlog">${it.remarks.slice().reverse().map(x=>`<div><small>${when(x.created)} · ${esc(x.author)}</small><br>${esc(x.text)}</div>`).join('')}</div></div>`);
  const v=await pr;
@@ -380,6 +382,16 @@ async function editItem(id,preset={}){
   const r=await api('dart/items'+(id?'/'+id:''),v);if(v.new_type)META=await api('dart/meta');
   if(remark)await api(`dart/items/${id||r.id}/remarks`,{text:remark,status:st});
   toast((id?'Saved':'Added')+(r.new_company?` · new customer saved: ${r.new_company}`:'')+(r.new_place?` · new place saved: ${r.new_place}`:'')+(r.email?` · ${r.email.msg}`:''),!r.email||r.email.ok);refresh()})()}
+// project suggestions follow the customer typed; picking a project of one customer fills that customer in
+function hookProject(names,projects){const pr=$('#d-project'), cu=$('#d-customer');
+ const fill=()=>{const c=cu.value.trim(), seen=new Set();names.length=0;
+  for(const x of projects)if((!c||same(x.customer,c))&&!seen.has(x.name.toLowerCase())){seen.add(x.name.toLowerCase());names.push(x.name)}};
+ cu.addEventListener('input',fill);cu.addEventListener('change',fill);fill();
+ pr.addEventListener('change',()=>{const m=projects.filter(x=>same(x.name,pr.value.trim()));if(!cu.value.trim()&&m.length===1&&m[0].customer){cu.value=m[0].customer;cu.dispatchEvent(new Event('change'))}})}
+// right-click > Customer / project: file a task under the right job without opening the whole form
+async function fileItem(id){closeCtx();const [it,sug]=await Promise.all([api('dart/items/'+id),api('dart/suggest')]);
+ const v=await ask('Customer and project of '+tid(it),[{k:'customer',label:'Customer',value:it.customer,ph:'Type to search saved customers',wide:1},{k:'project',label:'Project',value:it.project,ph:'e.g. Branch network upgrade',wide:1}],'',{customer:sug.customer,project:[]},sug.projects);
+ if(v)patch(id,v,'Saved')}
 // "+ New type…" opens a name box; picking a saved company fills its usual location and shows its contact
 function hookForm(cos){const k=$('#d-kind');
  k.onchange=()=>{let n=$('#d-newkind');if(k.value==='__new'){if(!n){k.insertAdjacentHTML('afterend','<input id="d-newkind" placeholder="Name of the new type, e.g. Network Audit" style="margin-top:6px" aria-label="New task type name">');n=$('#d-newkind')}n.focus()}else if(n)n.remove()};
@@ -396,7 +408,7 @@ async function remarkItem(id,st){closeCtx();const pr=ask(st==='done'?'Close with
  $('#d-text').focus();const v=await pr;
  if(v)run(async()=>{await api(`dart/items/${id}/remarks`,{text:v.text,status:st});toast(st==='done'?'Closed, remark saved':'Remark saved',1);refresh()})()}
 const copyItem=run(async id=>{closeCtx();const i=await api('dart/items/'+id), b={};
- for(const k of ['kind','title','notes','priority','customer','location'])b[k]=i[k];if(MGR){b.assignee=i.assignee;b.due=i.due}
+ for(const k of ['kind','title','notes','priority','customer','project','location'])b[k]=i[k];if(MGR){b.assignee=i.assignee;b.due=i.due}
  const r=await api('dart/items',{...b,status:'pending'});toast('Copy made',1);editItem(r.id)});
 
 // ---------- right-click menu (works on any task anywhere, and on calendar days) ----------
@@ -411,6 +423,7 @@ document.addEventListener('contextmenu',e=>{const t=e.target.closest('[data-id]'
    <button onclick="remarkItem(${id})">${ic('note')} Add a remark…</button>
    ${st!=='done'?`<button onclick="remarkItem(${id},'done')">${ic('check')} Close with a remark…</button>`:''}
    ${st==='done'?`<button onclick="setStatus(${id},'pending')">${ic('undo')} Open it again</button>`:`<button onclick="setStatus(${id},'done')">${ic('check')} Mark as complete</button>`}
+   <button onclick="run(fileItem)(${id})">${ic('building')} Customer / project…</button>
    <button onclick="copyItem(${id})">${ic('copy')} Make a copy</button><hr>
    <div class="lbl">Priority</div><div class="opts">${META.priorities.map(p=>`<button onclick="patch(${id},{priority:'${p}'},'Priority: ${L(p)}')">${L(p)}</button>`).join('')}</div>
    ${MGR?`<div class="lbl">Due</div><div class="opts"><button onclick="patch(${id},{due:'${inD(0)}'},'Due today')">Today</button><button onclick="patch(${id},{due:'${inD(1)}'},'Due tomorrow')">Tomorrow</button><button onclick="patch(${id},{due:'${inD(7)}'},'Due next week')">Next week</button><button onclick="patch(${id},{due:''},'No due date')">None</button></div>`:''}
@@ -429,7 +442,7 @@ function trow(i,showWho){const done=i.status==='done', late=isLate(i);
  return `<div class="trow${done?' isdone':''}" style="--c:${col(i.kind)}" data-id="${i.id}" data-st="${i.status}" onclick="editItem(${i.id})" title="Click to open · right-click for more">
   <button class="chk" title="${done?'Open it again':'Mark as complete'}" aria-label="${done?'Open it again':'Mark as complete'}" onclick="event.stopPropagation();setStatus(${i.id},'${done?'pending':'done'}')">${done?ic('check'):''}</button>
   <div class="tmain"><div class="tt"><span class="tid">${tid(i)}</span> ${esc(i.title)}</div><div class="meta"><span class="tag" style="--c:${col(i.kind)}">${ICON[i.kind]} ${esc(i.kind)}</span>
-   ${showWho?`<span>${ic('user')} ${esc(i.assignee)}</span>`:''}${i.created_by&&i.created_by!==i.assignee&&i.created_by!==ME.user?`<span>from ${esc(i.created_by)}</span>`:''}${i.customer?`<span>${ic('building')} ${esc(i.customer)}</span>`:''}${i.location?`<span>${ic('visit')} ${esc(i.location)}</span>`:''}
+   ${showWho?`<span>${ic('user')} ${esc(i.assignee)}</span>`:''}${i.created_by&&i.created_by!==i.assignee&&i.created_by!==ME.user?`<span>from ${esc(i.created_by)}</span>`:''}${cuPr(i)?`<span>${ic('building')} ${esc(cuPr(i))}</span>`:''}${i.location?`<span>${ic('visit')} ${esc(i.location)}</span>`:''}
    ${i.due&&!done?`<span class="${late?'late':''}">${ic('cal')} ${nice(i.due)}${late?' · late':''}</span>`:''}${i.started&&!done?`<span>${ic('play')} started ${when(i.started)}</span>`:''}${done?`<span>${ic('check')} completed ${when(i.done)}</span>`:''}${i.last_remark?`<span class="rmk" title="${i.remarks} remark${i.remarks===1?'':'s'}">${ic('note')} ${esc(i.last_remark.slice(0,90))}</span>`:''}</div></div>
   <button class="sm" title="Add a remark" aria-label="Add a remark" onclick="event.stopPropagation();remarkItem(${i.id})">${ic('note')}</button>
   ${i.priority!=='medium'?`<span class="small pri-${i.priority}">${L(i.priority)}</span>`:''}
@@ -476,13 +489,18 @@ async function dash(){const q={from:R.from,to:R.to,user:PERSON};
  <div class="card"><div class="row" style="margin-bottom:10px"><h3 style="margin:0">${ic('alert')} Needs attention</h3><span class="sp"></span><button class="sm" onclick="show('board')">All tasks →</button></div>
   ${hot.map(i=>trow(i,1)).join('')||'<div class="empty">All clear: nothing overdue or high priority.</div>'}</div>`}
 // ---------- manager: team tasks (workload per person + board) ----------
-async function board(){if(BOARDMODE==='people')return byPerson();if(BOARDMODE==='table')return taskTable();const today=TODAY(), from=iso(addDays(new Date(),-6));
- const [all,list]=await Promise.all([api('dart/items?status=open'),api('dart/items?'+qs({from,to:today,user:PERSON,kind:BOARDQ.kind,q:BOARDQ.q}))]);
+// customer and project pickers, shared by the Team tasks views; the project list follows the customer
+const cpPick=sug=>{const cs=[...sug.customer], ps=[], seen=new Set();
+ for(const x of sug.projects)if((!BOARDQ.customer||same(x.customer,BOARDQ.customer))&&!seen.has(x.name.toLowerCase())){seen.add(x.name.toLowerCase());ps.push(x.name)}
+ const sel=(k,all,a)=>`<select aria-label="${all}" onchange="BOARDQ.${k}=this.value;${k==='customer'?"BOARDQ.project='';":''}board()"><option value="">${all}</option>${a.sort((x,y)=>x.localeCompare(y)).map(n=>`<option value="${esc(n)}" ${same(n,BOARDQ[k])?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+ return sel('customer','All customers',cs)+sel('project','All projects',ps)};
+async function board(){if(BOARDMODE==='customer')return byCustomer();if(BOARDMODE==='people')return byPerson();if(BOARDMODE==='table')return taskTable();const today=TODAY(), from=iso(addDays(new Date(),-6));
+ const [all,list,sug]=await Promise.all([api('dart/items?status=open'),api('dart/items?'+qs({from,to:today,user:PERSON,kind:BOARDQ.kind,q:BOARDQ.q,customer:BOARDQ.customer,project:BOARDQ.project})),api('dart/suggest')]);
  const load=META.people.map(p=>{const a=all.filter(i=>same(i.assignee,p));return {p,open:a.length,prog:a.filter(i=>i.status==='in_progress').length,late:a.filter(isLate).length,today:a.filter(i=>i.due===today).length}});
  const card=i=>{const late=isLate(i);
   return `<div class="item" style="--c:${col(i.kind)}" data-id="${i.id}" data-st="${i.status}" onclick="editItem(${i.id})" title="Click to open · right-click for more"><div class="row"><span class="tag" style="--c:${col(i.kind)}">${ICON[i.kind]} ${esc(i.kind)}</span><span class="tid">${tid(i)}</span>${i.priority!=='medium'?`<span class="small pri-${i.priority}">${L(i.priority)}</span>`:''}<span class="sp"></span>
    ${i.status==='pending'?`<button class="sm" onclick="event.stopPropagation();setStatus(${i.id},'in_progress')">${ic('play')} Start</button>`:''}${i.status!=='done'?`<button class="sm" onclick="event.stopPropagation();setStatus(${i.id},'done')">${ic('check')} Complete</button>`:`<button class="sm" title="Open it again" aria-label="Open it again" onclick="event.stopPropagation();setStatus(${i.id},'pending')">${ic('undo')}</button>`}</div>
-   <div class="tt">${esc(i.title)}</div><div class="meta"><span>${ic('user')} ${esc(i.assignee)}</span>${i.customer?`<span>${ic('building')} ${esc(i.customer)}</span>`:''}${i.location?`<span>${ic('visit')} ${esc(i.location)}</span>`:''}
+   <div class="tt">${esc(i.title)}</div><div class="meta"><span>${ic('user')} ${esc(i.assignee)}</span>${cuPr(i)?`<span>${ic('building')} ${esc(cuPr(i))}</span>`:''}${i.location?`<span>${ic('visit')} ${esc(i.location)}</span>`:''}
    ${i.due?`<span class="${late?'late':''}">${ic('cal')} ${nice(i.due)}${late?' · late':''}</span>`:''}${i.started&&i.status!=='done'?`<span>${ic('play')} ${when(i.started)}</span>`:''}${i.status==='done'?`<span>${ic('check')} ${when(i.done)}</span>`:''}</div></div>`};
  const lane=(title,items)=>`<div class="col"><h3><span>${title}</span><span>${items.length}</span></h3>${items.map(card).join('')||'<div class="empty">Nothing here</div>'}</div>`;
  $('#view').innerHTML=`${teamHead()}
@@ -490,14 +508,14 @@ async function board(){if(BOARDMODE==='people')return byPerson();if(BOARDMODE===
   <div class="wl">${load.map(w=>`<button class="${w.p===PERSON?'on':''}" data-p="${esc(w.p)}" onclick="PERSON=PERSON===this.dataset.p?'':this.dataset.p;board()"><span class="avatar">${esc(w.p[0].toUpperCase())}</span><span><b>${esc(w.p)}</b><br>
    <span class="small mute">${w.open} open · ${w.prog} in progress${w.today?` · ${w.today} today`:''}</span>${w.late?`<br><span class="small late">${w.late} overdue</span>`:''}</span></button>`).join('')}</div>
   <div class="row" style="margin-bottom:12px"><input id="bq" placeholder="Search tasks, companies, places…" value="${esc(BOARDQ.q)}" style="flex:1;min-width:180px" aria-label="Search">
-   <select id="bk" aria-label="Type"><option value="">All types</option>${META.kinds.map(k=>`<option value="${esc(k)}" ${k===BOARDQ.kind?'selected':''}>${esc(k)}</option>`).join('')}</select>${personPick('board')}</div>
+   ${cpPick(sug)}<select id="bk" aria-label="Type"><option value="">All types</option>${META.kinds.map(k=>`<option value="${esc(k)}" ${k===BOARDQ.kind?'selected':''}>${esc(k)}</option>`).join('')}</select>${personPick('board')}</div>
   <p class="help">Click a card to open it, or <b>right-click</b> it to start, complete, change priority or due date, or give it to someone else. Complete shows the last 7 days.</p>
   <div class="board">${lane(ic('clock')+' Pending',list.filter(i=>i.status==='pending'))}${lane(ic('progress')+' In-Progress',list.filter(i=>i.status==='in_progress'))}${lane(ic('check')+' Complete',byDone(list.filter(i=>i.status==='done')))}</div>`;
  let t;$('#bq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{BOARDQ.q=e.target.value;board().then(()=>{const q=$('#bq');q.focus();q.setSelectionRange(99,99)})},300)};
  $('#bk').onchange=e=>{BOARDQ.kind=e.target.value;board()}}
 
 const teamHead=()=>`<div class="row" style="margin-bottom:16px"><h2 style="margin:0">Team tasks</h2><div class="seg" role="tablist" aria-label="View">
-  <button class="${BOARDMODE==='table'?'on':''}" onclick="BOARDMODE='table';board()">${ic('list')} Table</button><button class="${BOARDMODE==='people'?'on':''}" onclick="BOARDMODE='people';board()">${ic('team')} By employee</button><button class="${BOARDMODE==='board'?'on':''}" onclick="BOARDMODE='board';board()">${ic('board')} Board</button></div>
+  <button class="${BOARDMODE==='table'?'on':''}" onclick="BOARDMODE='table';board()">${ic('list')} Table</button><button class="${BOARDMODE==='people'?'on':''}" onclick="BOARDMODE='people';board()">${ic('team')} By employee</button><button class="${BOARDMODE==='customer'?'on':''}" onclick="BOARDMODE='customer';board()">${ic('building')} By customer / project</button><button class="${BOARDMODE==='board'?'on':''}" onclick="BOARDMODE='board';board()">${ic('board')} Board</button></div>
   <span class="sp"></span><button class="pri" onclick="editItem(0)">${ic('plus')} Give someone a task</button></div>`;
 // every employee's tasks side by side, with the same "tasks per employee" chart as the Excel tracker
 async function byPerson(){const today=TODAY(), list=await api('dart/items?'+qs({from:iso(addDays(new Date(),-29)),to:today})), P=empStats(list);
@@ -508,13 +526,33 @@ async function byPerson(){const today=TODAY(), list=await api('dart/items?'+qs({
     <button class="sm" data-p="${esc(p.n)}" onclick="editItem(0,{assignee:this.dataset.p})" title="Give ${esc(p.n)} a task">${ic('plus')} Task</button><button class="sm" data-p="${esc(p.n)}" onclick="PERSON=this.dataset.p;R=preset('month');show('report')" title="Report for ${esc(p.n)}" aria-label="Report for ${esc(p.n)}">${ic('report')}</button></div>
     ${open.map(i=>trow(i)).join('')||'<div class="empty">Nothing open.</div>'}
     ${fin.length?`<details><summary class="small mute" style="cursor:pointer;margin-top:6px">${ic('check')} Completed in the last 30 days (${fin.length})</summary><div style="margin-top:8px">${fin.map(i=>trow(i)).join('')}</div></details>`:''}</div>`}).join('')}</div>`}
+// one card per customer, its projects inside, everyone's tasks together (managers); employees get the same cards with their own tasks
+function custGroups(list){const by={};
+ for(const i of list){const c=by[i.customer.toLowerCase()]??={n:i.customer,a:[],p:{}};c.a.push(i);(c.p[i.project.toLowerCase()]??={n:i.project,a:[]}).a.push(i)}
+ const open=x=>x.a.filter(isOpen).length, order=(x,y)=>!x.n-!y.n||open(y)-open(x)||x.n.localeCompare(y.n);   // no customer / no project last
+ return Object.values(by).sort(order).map(c=>({...c,p:Object.values(c.p).sort(order)}))}
+const custCard=(c,who)=>{const o=c.a.filter(isOpen), late=o.filter(isLate).length, ppl=[...new Set(c.a.map(i=>i.assignee))], np=c.p.filter(p=>p.n).length;
+ return `<div class="card"><div class="phead"><span class="avatar">${c.n?esc(initials(c.n)):ic('building')}</span><div style="flex:1;min-width:0"><b>${c.n?esc(c.n):'No customer'}</b><div class="small mute">${np?`${np} project${np===1?'':'s'} · `:''}${o.length} open · ${c.a.length-o.length} completed${late?` · <span class="late">${late} overdue</span>`:''}</div>${who?`<div class="small mute">${ic('user')} ${ppl.map(esc).join(', ')}</div>`:''}</div>
+   <button class="sm" data-c="${esc(c.n)}" onclick="editItem(0,{customer:this.dataset.c})" title="Add a task for this customer">${ic('plus')} Task</button></div>
+  ${c.p.map(p=>{const po=p.a.filter(isOpen), pf=byDone(p.a.filter(i=>i.status==='done'));
+   return `${p.n||np?`<div class="grp">${p.n?ic('board')+' '+esc(p.n):'No project'} <span>${po.length} open${pf.length?` · ${pf.length} completed`:''}</span>${p.n?`<button class="sm" data-c="${esc(c.n)}" data-j="${esc(p.n)}" onclick="editItem(0,{customer:this.dataset.c,project:this.dataset.j})" title="Add a task to this project" aria-label="Add a task to this project">${ic('plus')}</button>${MGR?`<button class="sm" data-c="${esc(c.n)}" data-j="${esc(p.n)}" onclick="renameProject(this.dataset.c,this.dataset.j)" title="Rename this project" aria-label="Rename this project">${ic('edit')}</button>`:''}`:''}</div>`:''}
+    ${po.map(i=>trow({...i,customer:'',project:''},who)).join('')||'<div class="small mute" style="padding:2px 0 8px">Nothing open.</div>'}
+    ${pf.length?`<details><summary class="small mute" style="cursor:pointer;margin:2px 0 8px">${ic('check')} Completed in the last 30 days (${pf.length})</summary>${pf.map(i=>trow({...i,customer:'',project:''},who)).join('')}</details>`:''}`}).join('')}</div>`};
+async function byCustomer(){const [list,sug]=await Promise.all([api('dart/items?'+qs({from:iso(addDays(new Date(),-29)),to:TODAY(),user:PERSON,q:BOARDQ.q,customer:BOARDQ.customer,project:BOARDQ.project})),api('dart/suggest')]);
+ $('#view').innerHTML=`${teamHead()}
+  <div class="row" style="margin-bottom:10px"><input id="bq" placeholder="Search: customer, project, task…" value="${esc(BOARDQ.q)}" style="flex:1;min-width:200px" aria-label="Search">${cpPick(sug)}${personPick('board')}</div>
+  <p class="help">Everyone's tasks for each customer and project, so you can see who is on the same job. To move a task, <b>right-click</b> it and choose <b>Customer / project</b>.</p>
+  <div class="pcards">${custGroups(list).map(c=>custCard(c,true)).join('')||'<div class="card empty">No tasks match.</div>'}</div>`;
+ let t;$('#bq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{BOARDQ.q=e.target.value;board().then(()=>{const q=$('#bq');q.focus();q.setSelectionRange(99,99)})},300)}}
+const renameProject=run(async(c,j)=>{const v=await ask('Rename project',[{k:'name',label:`Project name${c?' for '+c:''} (an existing name joins the two, empty removes the project from its tasks)`,value:j,wide:1}]);
+ if(!v||v.name.trim()===j)return;const r=await api('dart/projects',{was:j,customer:c,name:v.name});toast(`${r.tasks} task${r.tasks===1?'':'s'} updated`,1);if(same(BOARDQ.project,j))BOARDQ.project='';refresh()});
 // every task in one sheet, same columns as the department's tracker; click a heading to sort
 const TCOLS=[['id','Task ID',i=>`<span class="tid">${tid(i)}</span>`],['created','Date',i=>`<span class="dt">${dmy(new Date(i.created*1000))}</span>`],
- ['customer','Customer',i=>esc(i.customer)],['kind','Task type',i=>`<span class="dot" style="background:${col(i.kind)}"></span>${esc(i.kind)}`],['assignee','Employee',i=>esc(i.assignee)],
+ ['customer','Customer',i=>esc(i.customer)],['project','Project',i=>esc(i.project)],['kind','Task type',i=>`<span class="dot" style="background:${col(i.kind)}"></span>${esc(i.kind)}`],['assignee','Employee',i=>esc(i.assignee)],
  ['priority','Priority',i=>`<span class="pri-${i.priority}">${L(i.priority)}</span>`],['due','Due date',i=>i.due?`<span class="dt ${isLate(i)?'late':''}" title="${isLate(i)?'Overdue':''}">${dmy(new Date(i.due+'T00:00'))}</span>`:''],
  ['status','Status',i=>`<span class="st st-${i.status}">${L(i.status)}</span>`],['title','Task',i=>esc(i.title)],['last_remark','Latest remark',i=>i.last_remark?`<span class="rmk">${esc(i.last_remark.slice(0,80))}</span>`:'']];
 async function taskTable(){const today=TODAY();
- const list=await api('dart/items?'+qs({user:PERSON,kind:BOARDQ.kind,q:BOARDQ.q,status:BOARDQ.status}));   // every task, like the Excel sheet
+ const [list,sug]=await Promise.all([api('dart/items?'+qs({user:PERSON,kind:BOARDQ.kind,q:BOARDQ.q,status:BOARDQ.status,customer:BOARDQ.customer,project:BOARDQ.project})),api('dart/suggest')]);   // every task, like the Excel sheet
  const rank={priority:{high:0,medium:1,low:2},status:{pending:0,in_progress:1,done:2}};
  const v=i=>rank[SORT.k]?rank[SORT.k][i[SORT.k]]:['id','created'].includes(SORT.k)?i[SORT.k]:String(i[SORT.k]??'').toLowerCase();
  list.sort((a,b)=>{const x=v(a), y=v(b), ex=x===''||x==null, ey=y===''||y==null;
@@ -522,7 +560,7 @@ async function taskTable(){const today=TODAY();
   return (x<y?-1:x>y?1:0)*SORT.d||b.id-a.id});
  $('#view').innerHTML=`${teamHead()}
   <div class="row" style="margin-bottom:10px"><input id="bq" placeholder="Search: task ID, customer, remarks…" value="${esc(BOARDQ.q)}" style="flex:1;min-width:200px" aria-label="Search">
-   <select id="bs" aria-label="Status"><option value="">All statuses</option><option value="open" ${BOARDQ.status==='open'?'selected':''}>Open (not complete)</option>${META.statuses.map(k=>`<option value="${k}" ${k===BOARDQ.status?'selected':''}>${L(k)}</option>`).join('')}</select>
+   ${cpPick(sug)}<select id="bs" aria-label="Status"><option value="">All statuses</option><option value="open" ${BOARDQ.status==='open'?'selected':''}>Open (not complete)</option>${META.statuses.map(k=>`<option value="${k}" ${k===BOARDQ.status?'selected':''}>${L(k)}</option>`).join('')}</select>
    <select id="bk" aria-label="Task type"><option value="">All types</option>${META.kinds.map(k=>`<option value="${esc(k)}" ${k===BOARDQ.kind?'selected':''}>${esc(k)}</option>`).join('')}</select>${personPick('board')}</div>
   <div class="xlwrap"><table class="xl"><thead><tr>${TCOLS.map(([k,h])=>`<th class="sort" onclick="SORT={k:'${k}',d:SORT.k==='${k}'?-SORT.d:1};board()" aria-sort="${SORT.k===k?(SORT.d>0?'ascending':'descending'):'none'}">${h}${SORT.k===k?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead>
   <tbody>${list.map(i=>`<tr data-id="${i.id}" data-st="${i.status}" onclick="editItem(${i.id})">${TCOLS.map(c=>`<td>${c[2](i)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${TCOLS.length}" class="empty">No tasks match.</td></tr>`}</tbody></table></div>
@@ -547,17 +585,18 @@ async function myday(){const t=new Date(), today=iso(t), mon=weekStart(t);
 
 // ---------- employee: my tasks ----------
 async function mytasks(){const t=new Date(), today=iso(t), tom=iso(addDays(t,1)), wk=iso(addDays(t,7));
- const list=await api('dart/items?'+qs({from:iso(addDays(t,-6)),to:today,q:BOARDQ.q}));
+ const cust=MYGROUP==='customer', list=await api('dart/items?'+qs({from:iso(addDays(t,cust?-29:-6)),to:today,q:BOARDQ.q}));
  const open=list.filter(isOpen), done=byDone(list.filter(i=>i.status==='done'));
  const groups=[[ic('alert')+' Overdue',i=>i.due&&i.due<today],[ic('flag')+' Today',i=>i.due===today],['Tomorrow',i=>i.due===tom],['This week',i=>i.due>tom&&i.due<=wk],['Later',i=>i.due>wk],['No due date',i=>!i.due]];
  const used=new Set();
  const html=groups.map(([g,f])=>{const a=open.filter(i=>!used.has(i.id)&&f(i));a.forEach(i=>used.add(i.id));
   return a.length?`<div class="grp${g.includes('Overdue')?' late':''}">${g} <span>${a.length}</span></div>${a.map(i=>trow(i)).join('')}`:''}).join('');
- $('#view').innerHTML=`<div class="row" style="margin-bottom:6px"><h2 style="margin:0">My tasks</h2><span class="pill">${open.length} to do</span><span class="sp"></span>
+ $('#view').innerHTML=`<div class="row" style="margin-bottom:6px"><h2 style="margin:0">My tasks</h2><span class="pill">${open.length} to do</span>
+   <div class="seg" role="tablist" aria-label="Group by"><button class="${cust?'':'on'}" onclick="MYGROUP='due';mytasks()">${ic('cal')} By due date</button><button class="${cust?'on':''}" onclick="MYGROUP='customer';mytasks()">${ic('building')} By customer / project</button></div><span class="sp"></span>
    <input id="bq" placeholder="Search my tasks…" value="${esc(BOARDQ.q)}" style="width:220px" aria-label="Search"><button class="pri" onclick="editItem(0)">${ic('plus')} Add a task</button></div>
   <p class="help">Everything you have to do, including tasks your manager gave you. Press <b>Start</b> when you begin and tick the box when it's complete: both times are saved. Due dates come from your manager. <b>Right-click</b> a task for more.</p>
-  <div class="card">${html||'<div class="empty">Nothing to do. Add a task, or log your work from My day.</div>'}</div>
-  <details class="card"${done.length?'':' hidden'}><summary style="cursor:pointer;font-weight:600">${ic('check')} Completed in the last 7 days (${done.length})</summary><div style="margin-top:10px">${done.map(i=>trow(i)).join('')}</div></details>`;
+  ${cust?`<div class="pcards">${custGroups(list).map(c=>custCard(c,false)).join('')||'<div class="card empty">No tasks yet.</div>'}</div>`:`<div class="card">${html||'<div class="empty">Nothing to do. Add a task, or log your work from My day.</div>'}</div>`}
+  <details class="card"${done.length&&!cust?'':' hidden'}><summary style="cursor:pointer;font-weight:600">${ic('check')} Completed in the last 7 days (${done.length})</summary><div style="margin-top:10px">${done.map(i=>trow(i)).join('')}</div></details>`;
  let tm;$('#bq').oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{BOARDQ.q=e.target.value;mytasks().then(()=>{const q=$('#bq');q.focus();q.setSelectionRange(99,99)})},300)}}
 
 // ---------- calendar (everyone; managers see the whole team or one person) ----------
@@ -567,7 +606,7 @@ function groupDays(list){const by={};   // open work on its deadline, completed 
  const rank=i=>i.status==='done'?9:isLate(i)?0:({high:1,medium:2,low:3}[i.priority]||4);
  for(const d in by)by[d].sort((x,y)=>rank(x)-rank(y));return by}
 const evTip=i=>[i.status==='done'?`Completed ${when(i.done)}`:`Deadline ${nice(i.due)}${isLate(i)?' (LATE)':''}`,`${tid(i)} · ${i.kind}: ${i.title}`,
- [MGR?'Who: '+i.assignee:'',i.customer?'Company: '+i.customer:'',i.location?'Place: '+i.location:''].filter(Boolean).join(' · '),`${L(i.priority)} priority · ${L(i.status)}`].filter(Boolean).join('\n');
+ [MGR?'Who: '+i.assignee:'',i.customer?'Company: '+i.customer:'',i.project?'Project: '+i.project:'',i.location?'Place: '+i.location:''].filter(Boolean).join(' · '),`${L(i.priority)} priority · ${L(i.status)}`].filter(Boolean).join('\n');
 const ev=i=>`<div class="ev${i.status==='done'?' fin':''}${isLate(i)?' evlate':''}" style="--c:${col(i.kind)}" data-id="${i.id}" data-st="${i.status}" onclick="event.stopPropagation();editItem(${i.id})" title="${esc(evTip(i))}">${i.status==='done'?ic('check'):''}${MGR&&!PERSON?`<b>${esc(initials(i.assignee))}</b>`:''}${i.priority==='high'?ic('alert','hot'):''}${esc(i.title)}${i.customer?' · '+esc(i.customer):''}</div>`;
 function calGrid(start,weeks,by,month){const today=TODAY();let cells='';
  for(let n=0;n<weeks*7;n++){const dt=addDays(start,n), d=iso(dt), a=by[d]||[], due=a.filter(isOpen).length, fin=a.length-due;
@@ -607,7 +646,7 @@ function metrics(a){const done=a.filter(i=>i.status==='done'), open=a.filter(isO
   avg:timed.length?timed.reduce((t,i)=>t+i.done-i.started,0)/timed.length:null}}
 // one table builder for every task list in the report; the employee column is left out of a one-person report
 function repTable(a,cols){const C={id:['Task ID',i=>`<span class="tid">${tid(i)}</span>`,i=>i.id],date:['Date',i=>`<span class="dt">${dmy(new Date(i.created*1000))}</span>`,i=>i.created],
-  customer:['Customer',i=>esc(i.customer)],kind:['Task type',i=>esc(i.kind)],who:['Employee',i=>esc(i.assignee)],pri:['Priority',i=>`<span class="pri-${i.priority}">${L(i.priority)}</span>`,i=>({high:0,medium:1,low:2})[i.priority]],
+  customer:['Customer / project',i=>esc(i.customer)+(i.project?`${i.customer?'<br>':''}<span class="small mute">${esc(i.project)}</span>`:'')],kind:['Task type',i=>esc(i.kind)],who:['Employee',i=>esc(i.assignee)],pri:['Priority',i=>`<span class="pri-${i.priority}">${L(i.priority)}</span>`,i=>({high:0,medium:1,low:2})[i.priority]],
   due:['Due date',i=>i.due?`<span class="dt ${isLate(i)?'late':''}">${nice(i.due)}</span>`:'',i=>i.due],status:['Status',i=>`<span class="st st-${i.status}">${L(i.status)}</span>`],
   started:['Started',i=>`<span class="dt">${when(i.started)}</span>`,i=>i.started||''],done:['Completed',i=>`<span class="dt">${when(i.done)}</span>`,i=>i.done||''],title:['Remarks',i=>esc(i.title)]};
  return a.length?`<div class="xlwrap"><table class="xl sortable"><thead><tr>${cols.map(k=>`<th class="sort">${C[k][0]}</th>`).join('')}</tr></thead><tbody>
@@ -631,6 +670,9 @@ async function report(){const q={from:R.from,to:R.to,user:PERSON};
   +(m.ontime!=null?` ${m.ontime}% of completed tasks with a due date were finished on time.`:'')+(m.avg!=null?` On average a task took ${dur(m.avg)} from start to complete.`:'');
  const typeTable=`<div class="xlwrap"><table class="xl sortable numcols"><thead><tr>${['Task type','Tasks','Complete','Open','Overdue','Completion'].map(h=>`<th class="sort">${h}</th>`).join('')}</tr></thead><tbody>
   ${kinds.map(x=>`<tr><td><span class="dot" style="background:${col(x.k)}"></span>${esc(x.k)}</td><td class="num">${x.m.total}</td><td class="num">${x.m.done}</td><td class="num">${x.m.open}</td><td class="num ${x.m.late?'late':''}">${x.m.late}</td><td class="num" data-v="${x.m.rate??''}">${pct(x.m.rate)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No tasks</td></tr>'}</tbody></table></div>`;
+ const cps=custGroups(list.filter(i=>i.customer||i.project)).flatMap(c=>c.p.map(p=>({c:c.n,j:p.n,m:metrics(p.a),w:[...new Set(p.a.map(i=>i.assignee))]})));
+ const custTable=cps.length?`<div class="repsec">${ic('building')} By customer and project</div><div class="xlwrap"><table class="xl sortable"><thead><tr>${['Customer','Project',...(whole?['Employees']:[]),'Tasks','Complete','Open','Overdue'].map(h=>`<th class="sort">${h}</th>`).join('')}</tr></thead><tbody>
+  ${cps.map(x=>`<tr><td>${esc(x.c)}</td><td>${esc(x.j)}</td>${whole?`<td>${x.w.map(esc).join(', ')}</td>`:''}<td class="num">${x.m.total}</td><td class="num">${x.m.done}</td><td class="num">${x.m.open}</td><td class="num ${x.m.late?'late':''}">${x.m.late}</td></tr>`).join('')}</tbody></table></div>`:'';
  $('#view').innerHTML=(MGR?`<div class="card noprint"><h2>${ic('report')} Make a report</h2><div class="picker">
    <span>Report for</span>${personChips('report',ic('building')+' Whole department')}
    <span>Period</span><div class="row chips">${ps.map(p=>`<button class="${R.p===p?'on':''}" onclick="R=preset('${p}');report()">${preset(p).label}</button>`).join('')}
@@ -648,6 +690,7 @@ async function report(){const q={from:R.from,to:R.to,user:PERSON};
   ${whole?`<div class="repsec">${ic('team')} Performance by employee</div><div class="xlwrap"><table class="xl sortable numcols"><thead><tr>${['Employee','Tasks','Complete','Pending','In-Progress','Overdue','Completion','On time','Avg. time'].map(h=>`<th class="sort">${h}</th>`).join('')}</tr></thead><tbody>
    ${P.map(p=>`<tr><td><a href="#" data-p="${esc(p.n)}" onclick="PERSON=this.dataset.p;report();scrollTo(0,0);return false" title="Report for ${esc(p.n)}">${esc(p.n)}</a></td><td class="num">${p.m.total}</td><td class="num">${p.m.done}</td><td class="num">${p.m.pend}</td><td class="num">${p.m.prog}</td><td class="num ${p.m.late?'late':''}">${p.m.late}</td><td class="num" data-v="${p.m.rate??''}">${pct(p.m.rate)}</td><td class="num" data-v="${p.m.ontime??''}">${pct(p.m.ontime)}</td><td class="num" data-v="${p.m.avg??''}">${dur(p.m.avg)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">No tasks</td></tr>'}</tbody></table></div>`:''}
   ${whole?`<div class="repsec">${ic('list')} By task type</div>${typeTable}`:''}
+  ${custTable}
   ${late.length?`<div class="repsec late">${ic('alert')} Overdue: needs action <span class="n">${late.length}</span></div>${repTable(late,cols)}`:''}
   <div class="repsec">${ic('clock')} Open tasks <span class="n">${rest.length}</span></div>${repTable(rest,cols)}
   <div class="repsec">${ic('check')} Completed in this period <span class="n">${done.length}</span></div>${repTable(done,doneCols)}
@@ -764,7 +807,7 @@ async function importXlsx(dry){const f=$('#xf').files[0];if(!f)return;const box=
   ${j.new_types.length?`<p class="small">New task types that will be added: <b>${j.new_types.map(esc).join(', ')}</b></p>`:''}
   ${j.unknown_people.length?`<p class="small"><span class="late">No account yet:</span> <b>${j.unknown_people.map(esc).join(', ')}</b>. Their tasks import anyway; add them in <b>Team</b> with exactly the same name so they see them.</p>`:''}
   ${j.skipped.length?`<details class="small"><summary class="mute" style="cursor:pointer">${j.skipped.length} row${j.skipped.length===1?'':'s'} skipped</summary>${j.skipped.map(esc).join('<br>')}</details>`:''}
-  ${j.sample.length?`<div style="overflow-x:auto;margin-top:8px"><table class="small"><tr><th>Type</th><th>Customer</th><th>Employee</th><th>Status</th><th>Due</th><th>Remarks</th></tr>${j.sample.map(t=>`<tr><td>${esc(t.kind)}</td><td>${esc(t.customer)}</td><td>${esc(t.assignee)}</td><td>${L(t.status)}</td><td>${t.due?nice(t.due):''}</td><td>${esc(t.title)}</td></tr>`).join('')}</table>${j.add>j.sample.length?`<div class="mute small">…and ${j.add-j.sample.length} more</div>`:''}</div>`:''}
+  ${j.sample.length?`<div style="overflow-x:auto;margin-top:8px"><table class="small"><tr><th>Type</th><th>Customer</th><th>Project</th><th>Employee</th><th>Status</th><th>Due</th><th>Remarks</th></tr>${j.sample.map(t=>`<tr><td>${esc(t.kind)}</td><td>${esc(t.customer)}</td><td>${esc(t.project)}</td><td>${esc(t.assignee)}</td><td>${L(t.status)}</td><td>${t.due?nice(t.due):''}</td><td>${esc(t.title)}</td></tr>`).join('')}</table>${j.add>j.sample.length?`<div class="mute small">…and ${j.add-j.sample.length} more</div>`:''}</div>`:''}
   <div class="row" style="margin-top:12px"><span class="sp"></span><button onclick="$('#xf').value='';$('#xprev').innerHTML=''">Cancel</button><button class="pri" ${j.add?'':'disabled'} onclick="run(()=>importXlsx(false))()">${ic('upload')} Import ${j.add} task${j.add===1?'':'s'}</button></div>`}
 async function uploadUpdate(){const f=$('#upf').files[0], m=$('#upmsg'), was=ME.version;if(!f||!confirm(`Install ${f.name} and restart OhMyTask?`))return;
  $('#upgo').disabled=true;m.textContent='Uploading…';

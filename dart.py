@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse, unquote
 import mailer, tasks
 
 APP = "OhMyTask"
-VERSION = "2026.12.22.02"     # bump on every release (date + number); a newer exe replaces an older running copy
+VERSION = "2026.12.22.03"     # bump on every release (date + number); a newer exe replaces an older running copy
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))   # database lives here
 ASSETS = getattr(sys, "_MEIPASS", HERE)                                                             # bundled page + logo
@@ -252,7 +252,7 @@ class H(BaseHTTPRequestHandler):
             return {"ok": False, "msg": f"no email address saved for {t['assignee']} (add it in Team)"}
         line = lambda k, v: f"  {k}: {v}\n" if v else ""
         text = (f"Hello {r['name']},\n\n{manager} gave you a task in OhMyTask:\n\n  TSK-{t['id']:03d}  {t['title']}\n"
-                + line("Type", t["kind"]) + line("Customer", t["customer"]) + line("Location", t["location"])
+                + line("Type", t["kind"]) + line("Customer", t["customer"]) + line("Project", t["project"]) + line("Location", t["location"])
                 + line("Priority", t["priority"].title()) + line("Due date", t["due"]) + line("Notes", t["notes"])
                 + f"\nOpen OhMyTask to see it: http://{self.headers.get('Host', 'localhost:8900')}/\n")
         try:

@@ -279,6 +279,10 @@ assert http("users", {"name": "RV Nadia", "password": "employee9"}, boss)[0] == 
 _, _, nad = http("login", {"name": "RV Nadia", "password": "employee9"})
 assert [i["title"] for i in http("dart/items", cookie=nad)[1]] == ["Weekly review"]
 # a workbook it can't understand gets a clear message, not a dropped connection
+hp = row(*(cell(h) for h in ("Date", "Customer", "Project", "Task Type", "Employee", "Remarks")))
+rowp = lambda j: row(cell("2026-11-02T00:00:00", "d"), cell("Acme"), cell(j), cell("Meeting"), cell("Ali"), cell("Kickoff"))
+imp = lambda dry, *j: (lambda r: (r["add"], r["duplicates"]))(http(f"dart/import?dry={dry}", cookie=boss, ctype="application/octet-stream", raw=raw_xlsx(hp + "".join(map(rowp, j))))[1])
+assert imp(0, "North", "South") == (2, 0) and imp(1, "North", "South", "") == (0, 3) and imp(1, "West") == (1, 0)      # the project is read and tells rows apart
 broken = raw_xlsx("<row><c><v>1</v></c></row>").replace(b"sheetData", b"sheetDatx")
 assert http("dart/import?dry=1", cookie=boss, ctype="application/octet-stream", raw=broken)[0] == 400
 
@@ -357,6 +361,24 @@ assert http("dart/notes/seen", {"ids": [x["id"] for x in rec["items"]]}, boss)[0
 assert http("dart/notes/seen", {"ids": [x["id"] for x in rec["items"]]}, ali)[1]["unread"] == 4
 assert http("dart/notes/seen", {"ids": ["x"]}, ali)[0] == 400
 assert http("dart/notes/seen", {}, ali)[1]["unread"] == 0
+# projects: several people's tasks under one customer and project, filtered whatever the capitals; only a manager renames
+j1 = http("dart/items", {"title": "Survey", "customer": "Falcon", "project": "Branch link", "assignee": "Ali"}, boss)[1]["id"]
+j2 = http("dart/items", {"title": "Install", "customer": "falcon", "project": "branch LINK", "assignee": "Omar"}, boss)[1]["id"]
+j3 = http("dart/items", {"title": "Other customer", "customer": "Heron", "project": "Branch link", "assignee": "Omar"}, boss)[1]["id"]
+ids = lambda q, who: sorted(i["id"] for i in http("dart/items?" + q, cookie=who)[1])
+assert ids("customer=Falcon&project=Branch%20link", boss) == [j1, j2] and ids("project=branch%20link", ali) == [j1] and ids("q=branch%20li", boss) == [j1, j2, j3]
+assert sorted((x["customer"].lower(), x["tasks"]) for x in http("dart/suggest", cookie=ali)[1]["projects"] if x["customer"] != "Acme") == [("falcon", 2), ("heron", 1)]
+assert http("dart/projects", {"was": "Branch link", "customer": "Falcon", "name": "x"}, ali)[0] == 403
+assert http("dart/projects", {"was": "nope", "customer": "Falcon", "name": "x"}, boss)[0] == 400 and http("dart/projects", {"was": "", "customer": "", "name": "x"}, boss)[0] == 400
+assert http("dart/projects", {"was": "branch link", "customer": "FALCON", "name": "Phase 1"}, boss)[1]["tasks"] == 2
+assert ids("project=Phase%201", boss) == [j1, j2] and ids("project=Branch%20link", boss) == [j3]
+with dart.db() as c:
+    assert ",Phase 1," in tasks.export_csv(c, {"project": "Phase 1"}, "Sara", True).decode("utf-8-sig")
+    import xlreport
+    pw = openpyxl.load_workbook(io.BytesIO(xlreport.build(tasks.items(c, {"customer": "Falcon"}, "Sara", True), "IT", "now", None, "Sara", today)))
+assert any(r[0].value == "Falcon · Phase 1" and [x.value for x in r[1:4]] == [2, 0, 2] for r in pw["Summary"].iter_rows()) and pw["Tasks"]["J2"].value == "Phase 1"
+for j in (j1, j2, j3):
+    http(f"dart/items/{j}/delete", {}, boss)
 # with "email updates" on, each notice also goes by email (in the background)
 n = len(SENT)
 assert http("dart/mail", {"smtp_host": "smtp.example.com", "smtp_from": "tasks@example.com", "mail_updates": True}, boss)[1]["mail_updates"] == "1"

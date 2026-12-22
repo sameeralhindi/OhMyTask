@@ -29,6 +29,7 @@ OhMyTask is a small task tracker for a team and its manager, built first for tec
   - **Excel report:** a summary sheet with real Excel charts, plus the full task list formatted like the classic tracker.
   - Each report covers the whole team or one person, for any period.
 - **Saved customers and places:** pick from a list so names are spelled the same every time. Picking a customer fills in its usual location and shows the contact. New names are saved automatically.
+- **Customers and projects:** put each task under a customer and a project. *By customer / project* gathers everyone's tasks for the same job on one card, with who is working on it. Filter any Team tasks view by customer or project, and see the totals per project in the PDF and Excel reports. Employees can group their own tasks the same way.
 - **Task types are yours:** start with Meeting, Installation, Site-Survey, Project/SLA and Support Call, then add, rename, reorder or remove them. Anyone can add a new type from the task form.
 - **Import from Excel:** load an existing tracker (Task ID, Date, Customer Name, Task Type, Assigned Employee, Priority, Due Date, Status, Remarks). You see a preview first, and rows already imported are skipped.
 - **Remarks on every task:** anyone working on a task adds dated remarks ("customer didn't answer, will try tomorrow"), or closes it with a remark. The full history stays on the task, and the latest remark shows in every list, so the manager sees where each job stands.

@@ -14,6 +14,8 @@ PW = "demo-pass-1"
 TEAM = ["Ali Hassan", "Omar Saleh", "Hina Khan", "Lina Haddad"]   # made-up people
 CUSTOMERS = ["Northwind", "Contoso", "Fabrikam", "Blue Harbor", "Cedar Clinic", "Atlas Mall"]   # made-up companies
 PLACES = ["Head office", "Riyadh branch", "Data center", "Server room", "Warehouse"]
+PROJECTS = {"Northwind": ["Branch network upgrade", "CCTV rollout"], "Contoso": ["Data center move"], "Fabrikam": ["Wi-Fi refresh", "SLA 2026"],
+            "Blue Harbor": ["Radio link"], "Cedar Clinic": ["Phone system"], "Atlas Mall": ["Access points, phase 2"]}
 WORK = {"Meeting": ["Initial requirement gathering", "Quarterly review meeting", "Vendor meeting"],
         "Installation": ["Install access point", "New PBX extension", "Install radio link"],
         "Site-Survey": ["Site survey for new link", "Cable route check", "Survey before installation"],
@@ -57,6 +59,8 @@ def seed():
             started = now - rnd.randint(3600, 2 * 86400) if i % 3 == 0 else None
             add(rnd.choice(kinds), who, "in_progress" if started else "pending", due, started=started,
                 prio=rnd.choice(["medium", "medium", "high", "low"]), by="Sara")
+        for iid, cu in c.execute("SELECT id, customer FROM dart_items").fetchall():      # most tasks belong to a project
+            c.execute("UPDATE dart_items SET project=? WHERE id=?", (rnd.choice(PROJECTS[cu] * 2 + [""]), iid))
         lines = ["Customer didn't answer, will call again tomorrow", "On site, waiting for the building manager",
                  "Part ordered, arrives Sunday", "Spoke to their IT contact, needs approval first"]
         for iid, who in c.execute("SELECT id, assignee FROM dart_items WHERE status<>'done' ORDER BY id LIMIT 8").fetchall():
