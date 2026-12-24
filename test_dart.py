@@ -361,6 +361,22 @@ assert http("dart/notes/seen", {"ids": [x["id"] for x in rec["items"]]}, boss)[0
 assert http("dart/notes/seen", {"ids": [x["id"] for x in rec["items"]]}, ali)[1]["unread"] == 4
 assert http("dart/notes/seen", {"ids": ["x"]}, ali)[0] == 400
 assert http("dart/notes/seen", {}, ali)[1]["unread"] == 0
+# calendar drag: a manager moves a completed task to an earlier day; the clock time stays and it never ends before it starts
+k = http("dart/items", {"title": "Late entry", "assignee": "Ali", "status": "in_progress"}, boss)[1]["id"]
+back = (date.today() - timedelta(days=40)).isoformat()
+move = lambda d, who=boss: http(f"dart/items/{k}", {"done_on": d}, who)[0]
+assert move(back) == 400                                                   # not complete yet
+http(f"dart/items/{k}", {"status": "done"}, ali)
+was = http(f"dart/items/{k}", cookie=boss)[1]
+assert move(back, ali) == 403 and move((date.today() + timedelta(days=1)).isoformat()) == 400 and move("nope") == 400
+assert move(back) == 200
+now_ = http(f"dart/items/{k}", cookie=boss)[1]
+clock = lambda t: time.strftime("%H:%M:%S", time.localtime(t))
+assert date.fromtimestamp(now_["done"]).isoformat() == back and clock(now_["done"]) == clock(was["done"]) and now_["status"] == "done"
+assert date.fromtimestamp(now_["started"]).isoformat() == back and now_["started"] <= now_["done"] and now_["created"] == was["created"]
+assert k in [i["id"] for i in http(f"dart/items?status=done&from={back}&to={back}", cookie=boss)[1]]
+assert any("completion date" in n["text"] for n in http("dart/notes", cookie=ali)[1]["items"])
+http(f"dart/items/{k}/delete", {}, boss)
 # projects: several people's tasks under one customer and project, filtered whatever the capitals; only a manager renames
 j1 = http("dart/items", {"title": "Survey", "customer": "Falcon", "project": "Branch link", "assignee": "Ali"}, boss)[1]["id"]
 j2 = http("dart/items", {"title": "Install", "customer": "falcon", "project": "branch LINK", "assignee": "Omar"}, boss)[1]["id"]

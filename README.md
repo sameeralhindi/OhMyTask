@@ -23,7 +23,7 @@ OhMyTask is a small task tracker for a team and its manager, built first for tec
 - **Excel-style task table:** Task ID (TSK-001), Date, Customer, Task type, Employee, Priority, Due date, Status, Remarks. Click a heading to sort; filter by status, type or person; search by task number, customer or remarks.
 - **Tasks per employee:** a chart plus a card per person with their open work and what they completed in the last 30 days.
 - **Times saved for you:** *Start* records when work began, ticking *Complete* records when it finished. Only managers set due dates.
-- **Calendar:** deadlines and completed work for the whole team or one person, and a two-week calendar on every home page.
+- **Calendar:** deadlines and completed work for the whole team or one person, and a two-week calendar on every home page. Managers drag a task to another day: open tasks get that due date, completed tasks that completion date.
 - **Reports:**
   - **Save as PDF:** a printable page with status boxes, charts and tables.
   - **Excel report:** a summary sheet with real Excel charts, plus the full task list formatted like the classic tracker.

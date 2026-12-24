@@ -296,6 +296,19 @@ def save(c, iid, b, user, manager, quiet=False):
     if "status" in f:                                  # the clock times: Start stamps started, Complete stamps done
         f["done"] = (old["done"] or now) if f["status"] == "done" else None
         f["started"] = None if f["status"] == "pending" else (old["started"] or now) if f["status"] == "in_progress" else old["started"]
+    if b.get("done_on"):                               # a completed task moved to the day the work was really finished
+        if not manager:
+            raise PermissionError("only a manager can change a completion date")
+        if f.get("status", old["status"]) != "done":
+            raise ValueError("the task isn't complete yet")
+        to = day(b["done_on"], None)
+        if to > date.today():
+            raise ValueError("a task can't be completed on a day that hasn't come yet")
+        on_day = lambda t, d: datetime.combine(d, datetime.fromtimestamp(t).time()).timestamp()   # same clock time, other day
+        was = f.get("done") or old["done"] or now
+        f["done"] = min(on_day(was, to), now)
+        if old["started"] and old["started"] > f["done"]:   # never finished before it started: the start moves along
+            f["started"] = min(on_day(old["started"], datetime.fromtimestamp(old["started"]).date() + (to - datetime.fromtimestamp(was).date())), f["done"])
     f["updated"] = now
     co, pl = remember(c, f.get("customer"), f.get("location"))
     c.execute(f"UPDATE dart_items SET {','.join(k + '=?' for k in f)} WHERE id=?", [*f.values(), iid])
@@ -306,6 +319,8 @@ def save(c, iid, b, user, manager, quiet=False):
         tell(c, managers(c) + [who], user, iid, f"{user} {STATUS_DID[f['status']]} {tid(iid)}: {title}")
     if f.get("due", old["due"]) != old["due"]:
         tell(c, [who], user, iid, f"{user} set the due date of {tid(iid)} to {f['due'] or 'none'}")
+    if b.get("done_on") and to != datetime.fromtimestamp(was).date():
+        tell(c, [who], user, iid, f"{user} set the completion date of {tid(iid)} to {to}")
     return {"ok": True, "new_company": co, "new_place": pl}
 
 

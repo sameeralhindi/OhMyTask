@@ -74,7 +74,7 @@ dialog label{display:block;font-size:12px;color:var(--mute);margin:9px 0 3px;fon
 .cal .out{background:var(--bg)}.cal .out .dnum{opacity:.45}.cal .sel{box-shadow:inset 0 0 0 2px var(--acc)}
 .dnum{font-size:12px;font-weight:600;display:inline-block;padding:0 6px;flex:none}.cal .today .dnum{background:var(--acc);color:#fff;border-radius:4px}
 .ev{font-size:11px;line-height:1.4;padding:1px 5px;border-radius:4px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--c);color:#fff}
-.ev.fin{background:var(--line2);color:var(--mute);border-left:3px solid var(--c)}.ev.evlate{box-shadow:inset 0 0 0 2px var(--bad)}
+.cal>.drop{box-shadow:inset 0 0 0 2px var(--acc)}.ev[draggable]{cursor:grab}.ev.fin{background:var(--line2);color:var(--mute);border-left:3px solid var(--c)}.ev.evlate{box-shadow:inset 0 0 0 2px var(--bad)}
 .more{font-size:11px;color:var(--acc);font-weight:600}
 .dh{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:3px;min-width:0}.cnt{font-size:10px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cnt b{color:var(--warn)}.cnt b.late{color:var(--bad)}.ev b{background:#ffffff40;border-radius:3px;padding:0 3px;margin-right:2px;font-size:10px}.ev.fin b{background:var(--line)}
 .ic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;flex:none}button .ic{margin-right:1px}.meta .ic{width:13px;height:13px;opacity:.75;vertical-align:-2px}.tag .ic{width:12px;height:12px}nav button .ic{width:16px;height:16px;margin-right:3px}.chk .ic{width:15px;height:15px;stroke-width:3}.grp .ic{width:15px;height:15px}.ev .ic{width:11px;height:11px;stroke-width:2.6;margin-right:3px;vertical-align:-1px}.ev .hot{color:#fff;stroke:#fff}.ev.fin .hot{color:var(--bad);stroke:var(--bad)}.legend .ic{width:13px;height:13px}.sugg .ic{width:15px;height:15px;color:var(--mute)}.sugg [role=option].on .ic,.sugg [role=option]:hover .ic{color:var(--acc)}#ctx .ic{width:16px;height:16px;color:var(--mute)}#ctx .del .ic{color:var(--bad)}
@@ -282,7 +282,7 @@ async function changePw(){const v=await ask('Change your password',[{k:'old',lab
 let STAMP='', UNREAD=0;
 function drawBell(n){UNREAD=n;const b=$('#bell');b.classList.toggle('on',n>0);b.innerHTML=ic('bell')+(n?`<b>${n>99?'99+':n}</b>`:'');
  b.title=n?n+' new notification'+(n===1?'':'s'):'Notifications';document.title=(n?`(${n}) `:'')+'OhMyTask'}
-const busy=()=>{const a=document.activeElement;return $('#dlg').open||($('#ctx')||{}).style?.display==='block'||document.hidden||['settings','team'].includes(view)
+const busy=()=>{const a=document.activeElement;return DRAG||$('#dlg').open||($('#ctx')||{}).style?.display==='block'||document.hidden||['settings','team'].includes(view)
  ||a&&a.closest&&a.closest('#view')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
 async function tick(){let p;try{p=await api('dart/poll')}catch(e){return}
  if(p.unread!==UNREAD)drawBell(p.unread);
@@ -294,7 +294,7 @@ const openBell=run(async e=>{e.stopPropagation();const r=$('#bell').getBoundingC
  if(fresh.length)drawBell((await api('dart/notes/seen',{ids:fresh})).unread)});
 
 // ---------- notifications tab ----------
-const NKIND=[['','Everything'],['gave','New tasks',/^ (gave you|added) /],['started','Started',/^ started /],['completed','Completed',/^ completed /],['reopened','Reopened',/^ reopened /],['remark','Remarks',/^ on TSK-/],['due','Due dates',/^ set the due date /]];
+const NKIND=[['','Everything'],['gave','New tasks',/^ (gave you|added) /],['started','Started',/^ started /],['completed','Completed',/^ completed /],['reopened','Reopened',/^ reopened /],['remark','Remarks',/^ on TSK-/],['due','Due dates',/^ set the (due|completion) date /]];
 let NOTES=[], NF={q:'',kind:'',who:'',days:'',unread:false};
 const noteKind=x=>{const t=x.text.slice((x.actor||'').length);return (NKIND.find(k=>k[2]&&k[2].test(t))||NKIND[5])[0]};
 async function notes(){const n=await api('dart/notes');NOTES=n.items;drawBell(n.unread);const who=[...new Set(NOTES.map(x=>x.actor))].sort();if(!who.includes(NF.who))NF.who='';
@@ -426,6 +426,7 @@ document.addEventListener('contextmenu',e=>{const t=e.target.closest('[data-id]'
    <button onclick="run(fileItem)(${id})">${ic('building')} Customer / project…</button>
    <button onclick="copyItem(${id})">${ic('copy')} Make a copy</button><hr>
    <div class="lbl">Priority</div><div class="opts">${META.priorities.map(p=>`<button onclick="patch(${id},{priority:'${p}'},'Priority: ${L(p)}')">${L(p)}</button>`).join('')}</div>
+   ${MGR&&st==='done'?`<button onclick="run(moveDone)(${id})">${ic('cal')} Change completion date…</button>`:''}
    ${MGR?`<div class="lbl">Due</div><div class="opts"><button onclick="patch(${id},{due:'${inD(0)}'},'Due today')">Today</button><button onclick="patch(${id},{due:'${inD(1)}'},'Due tomorrow')">Tomorrow</button><button onclick="patch(${id},{due:'${inD(7)}'},'Due next week')">Next week</button><button onclick="patch(${id},{due:''},'No due date')">None</button></div>`:''}
    ${MGR?`<div class="lbl">Give to</div><select aria-label="Give to" onchange="patch(${id},{assignee:this.value},'Given to '+this.value)"><option value="">Choose a person…</option>${META.people.map(p=>`<option>${esc(p)}</option>`).join('')}</select>`:''}
    <hr><button class="del" onclick="delItem(${id})">${ic('trash')} Delete</button>`)}
@@ -607,14 +608,24 @@ function groupDays(list){const by={};   // open work on its deadline, completed 
  for(const d in by)by[d].sort((x,y)=>rank(x)-rank(y));return by}
 const evTip=i=>[i.status==='done'?`Completed ${when(i.done)}`:`Deadline ${nice(i.due)}${isLate(i)?' (LATE)':''}`,`${tid(i)} · ${i.kind}: ${i.title}`,
  [MGR?'Who: '+i.assignee:'',i.customer?'Company: '+i.customer:'',i.project?'Project: '+i.project:'',i.location?'Place: '+i.location:''].filter(Boolean).join(' · '),`${L(i.priority)} priority · ${L(i.status)}`].filter(Boolean).join('\n');
-const ev=i=>`<div class="ev${i.status==='done'?' fin':''}${isLate(i)?' evlate':''}" style="--c:${col(i.kind)}" data-id="${i.id}" data-st="${i.status}" onclick="event.stopPropagation();editItem(${i.id})" title="${esc(evTip(i))}">${i.status==='done'?ic('check'):''}${MGR&&!PERSON?`<b>${esc(initials(i.assignee))}</b>`:''}${i.priority==='high'?ic('alert','hot'):''}${esc(i.title)}${i.customer?' · '+esc(i.customer):''}</div>`;
+const ev=i=>`<div class="ev${i.status==='done'?' fin':''}${isLate(i)?' evlate':''}" style="--c:${col(i.kind)}" ${MGR?'draggable="true" ':''}data-id="${i.id}" data-st="${i.status}" onclick="event.stopPropagation();editItem(${i.id})" title="${esc(evTip(i))}">${i.status==='done'?ic('check'):''}${MGR&&!PERSON?`<b>${esc(initials(i.assignee))}</b>`:''}${i.priority==='high'?ic('alert','hot'):''}${esc(i.title)}${i.customer?' · '+esc(i.customer):''}</div>`;
 function calGrid(start,weeks,by,month){const today=TODAY();let cells='';
  for(let n=0;n<weeks*7;n++){const dt=addDays(start,n), d=iso(dt), a=by[d]||[], due=a.filter(isOpen).length, fin=a.length-due;
   cells+=`<div class="${month!=null&&dt.getMonth()!==month?'out':''} ${d===today?'today':''} ${d===SELDAY?'sel':''}" data-day="${d}" onclick="pickDay('${d}')" title="Click to see the day · right-click to plan work">
    <div class="dh"><span class="dnum">${dt.getDate()}${month==null&&(n===0||dt.getDate()===1)?' '+dt.toLocaleDateString(undefined,{month:'short'}):''}</span>${due||fin?`<span class="cnt">${due?`<b class="${a.some(isLate)?'late':''}">${due} due</b>`:''}${due&&fin?' · ':''}${fin?`${fin} done`:''}</span>`:''}</div>
    ${a.slice(0,4).map(ev).join('')}${a.length>4?`<div class="more">+${a.length-4} more</div>`:''}</div>`}
  return `<div class="cal">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(w=>`<div class="wd">${w}</div>`).join('')}${cells}</div>
-  <div class="legend" style="margin-top:8px"><span><i style="background:var(--acc)"></i>Coloured = deadline, still open</span><span>${ic('check')} Grey = completed that day</span><span>${ic('alert')} High priority</span><span><i style="box-shadow:inset 0 0 0 2px var(--bad)"></i>Overdue</span>${MGR&&!PERSON?'<span><b>AB</b> = who it belongs to</span>':''}<span>Hover a task for details</span></div>`}
+  <div class="legend" style="margin-top:8px"><span><i style="background:var(--acc)"></i>Coloured = deadline, still open</span><span>${ic('check')} Grey = completed that day</span><span>${ic('alert')} High priority</span><span><i style="box-shadow:inset 0 0 0 2px var(--bad)"></i>Overdue</span>${MGR&&!PERSON?'<span><b>AB</b> = who it belongs to</span>':''}<span>Hover a task for details</span>${MGR?'<span>Drag a task to another day to move it</span>':''}</div>`}
+// managers drag a task to another day: open work gets that due date, completed work that completion date
+let DRAG=null;
+const moveTo=(id,st,d)=>st==='done'?patch(id,{done_on:d},'Completed on '+nice(d)):patch(id,{due:d},'Due '+nice(d));
+const dropDay=e=>DRAG&&e.target.closest?.('[data-day]'), unmark=()=>document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));
+document.addEventListener('dragstart',e=>{const t=e.target.closest?.('[draggable][data-id]');if(!t)return;closeCtx();
+ DRAG={id:+t.dataset.id,st:t.dataset.st,from:t.closest('[data-day]')?.dataset.day||SELDAY};e.dataTransfer.setData('text/plain',tid(DRAG));e.dataTransfer.effectAllowed='move'});
+document.addEventListener('dragover',e=>{const d=dropDay(e);unmark();if(!d||DRAG.st==='done'&&d.dataset.day>TODAY())return;e.preventDefault();d.classList.add('drop')});
+document.addEventListener('drop',e=>{const d=dropDay(e);if(!d)return;e.preventDefault();const g=DRAG;DRAG=null;unmark();if(d.dataset.day!==g.from)moveTo(g.id,g.st,d.dataset.day)});
+document.addEventListener('dragend',()=>{DRAG=null;unmark()});
+async function moveDone(id){closeCtx();const i=await api('dart/items/'+id), v=await ask('Completion date of '+tid(i),[{k:'d',label:'Completed on',type:'date',value:iso(new Date(i.done*1000)),wide:1}]);if(v&&v.d)moveTo(id,'done',v.d)}
 let SCROLLDAY=false;
 function pickDay(d){SELDAY=d;CAL=new Date(d+'T00:00');SCROLLDAY=true;show('cal')}
 async function weekCal(){const mon=weekStart(new Date()), list=await api('dart/items?'+qs({from:iso(mon),to:iso(addDays(mon,13)),user:PERSON}));
@@ -634,6 +645,7 @@ async function cal(){const y=CAL.getFullYear(), m=CAL.getMonth(), first=new Date
    <div class="grp">${ic('clock')} Deadlines <span>${sDue.length}</span></div>${sDue.map(i=>trow(i,MGR)).join('')||'<div class="empty">No deadlines this day.</div>'}
    <div class="grp">${ic('check')} Completed <span>${sFin.length}</span></div>${sFin.map(i=>trow(i,MGR)).join('')||'<div class="empty">Nothing completed this day.</div>'}</div>`
    :`<p class="mute small">Click a day to see its deadlines and completed work.${MGR?' Right-click a day to plan work for it.':''}</p>`}</div>`;
+ if(MGR)document.querySelectorAll('#daypanel [data-id]').forEach(t=>t.draggable=true);   // tasks behind "+3 more" can be dragged from the day's list
  if(SCROLLDAY){SCROLLDAY=false;$('#daypanel').scrollIntoView({behavior:'smooth',block:'start'})}}
 
 // ---------- report: a document a manager can print or send (Save as PDF prints this page; Excel comes from the server) ----------
